@@ -1,0 +1,16 @@
+services:
+  api:
+    build: .
+    ports:
+      - "127.0.0.1:${CASELINE_HTTP_PORT:-8280}:8280"
+    environment:
+      SERVER_ADDRESS: 0.0.0.0
+      SERVER_PORT: 8280
+    mem_limit: 512m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
