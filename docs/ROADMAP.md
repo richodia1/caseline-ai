@@ -2,6 +2,30 @@
 
 Created 8 December 2026. This is a development plan, not a claim that voice features already work.
 
+## Incremental Delivery
+
+Updated 22 December 2026. Each "next" moves one focused increment forward on a feature branch,
+with tests and a pull request. Percentages are planning estimates for the hackathon MVP, not
+production-readiness scores. A pending credential or real-call check must not be marked complete.
+
+| Step | Milestone | Target | Status |
+| --- | --- | --- | --- |
+| 1 | Java API foundation and repeatable tests | 10% | Implemented; foundation PR merged. |
+| 2 | Provider setup, secrets and connection checks | 20% | Preflight implemented; real credentials, provider choice, ConversationRelay access and deployment hostname not verified. |
+| 3 | First real two-way telephone conversation | 35% | Not started. |
+| 4 | Case database, authentication and role-protected access | 45% | Not started. |
+| 5 | Evidence-grounded case lookup and explanation tools | 55% | Not started. |
+| 6 | Exact channel/date/outcome management questions | 65% | Not started. |
+| 7 | Confirmed notes/escalation and audit history | 75% | Not started. |
+| 8 | React operator console | 85% | Not started. |
+| 9 | Server deployment, security and end-to-end reliability | 95% | Not started. |
+| 10 | Judge access, public demo video and submission package | 100% | Not started. |
+
+Current estimate: approximately 15%, with Step 2 only partially complete.
+See [provider setup](PROVIDER_SETUP.md) for commands and the outstanding completion gate.
+The first complete demonstration should be a call that retrieves a fictional case, explains its
+recorded evidence, and confirms an escalation visible in the operator console.
+
 ## Foundation
 
 - Java 21 API with separate controllers, DTOs, enums and services.
