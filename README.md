@@ -2,10 +2,11 @@
 
 A voice AI assistant for fraud investigation, evidence-based case explanations, and controlled escalation.
 
-**Status: foundation only.** This repository currently contains a Java 21 / Spring Boot REST API,
-health probes, automated tests, and container configuration. It does **not** yet make telephone calls,
-use an LLM, store fraud cases, or provide a React interface. It is not ready for hackathon submission
-or production use.
+**Status: foundation with provider setup checks.** This repository contains a Java 21 / Spring Boot
+REST API, health probes, automated tests, container configuration, and a private command-line
+preflight for Twilio and AI configuration. The optional remote preflight checks account/number and
+model metadata access. It does **not** yet make telephone calls, generate AI responses, store fraud
+cases, or provide a React interface. It is not ready for hackathon submission or production use.
 
 ## Run Locally
 
@@ -37,6 +38,30 @@ An `UP` health response means the Java application is running, not that voice or
 There is no web UI or Swagger UI in this first increment.
 To use a different port: `SERVER_PORT=8281 java -jar backend/target/caseline-api.jar`.
 
+## Provider Setup
+
+Follow [provider setup](docs/PROVIDER_SETUP.md) for accounts, secrets and the remaining manual checks.
+The application reads an optional `.env` in its working directory, or process environment variables.
+Use the unquoted `KEY=value` format in `.env.example`; do not put secrets in commands, commits or chat.
+No credentials are needed to build, run tests or start the foundation API.
+
+After building, check configuration without making network requests:
+
+```bash
+java -jar backend/target/caseline-api.jar --preflight
+```
+
+Explicitly check provider access using read-only requests:
+
+```bash
+java -jar backend/target/caseline-api.jar --preflight --check-providers
+```
+
+These commands exit instead of starting an HTTP server. Reports contain check names and safe messages,
+not credentials, account identifiers, phone numbers or raw provider responses. Missing configuration
+returns exit code 1; no provider requests are sent until all configuration checks pass. Preflight
+success never means that ConversationRelay, AI generation, public HTTPS/WSS or a real call works.
+
 ## Docker
 
 With Docker Engine running:
@@ -50,6 +75,16 @@ docker compose down
 The container runs as a non-root user and is published on localhost only. To change the host port,
 set `CASELINE_HTTP_PORT` in your shell or a local `.env` file (see `.env.example`).
 The Dockerfile runs the same Maven test suite during its build.
+Compose passes the selected provider settings as environment variables; `.env` is not copied into
+the image. Do not publish `docker compose config` output or container inspection output after adding
+secrets, because those tools can display environment values.
+
+```bash
+docker compose run --rm --no-deps api --preflight
+```
+
+Add `--check-providers` only when you intend to send the read-only checks. The normal container startup
+does not contact providers. A running Docker Engine is needed to test the container path.
 
 ## Planned Experience
 
@@ -73,6 +108,8 @@ No model training or fraud-research dataset is required for this voice MVP.
 ```text
 backend/
   src/main/java/ai/caseline/
+    cli/           Private command-line setup checks
+    config/        Provider settings and HTTP client configuration
     controllers/   HTTP endpoints
     dto/           Request and response contracts
     enums/         Shared application enums
@@ -84,7 +121,7 @@ pom.xml            Maven reactor, Java and Spring Boot versions
 compose.yml        Local container entry point
 ```
 
-Add `entities`, `repositories`, and `config` packages when their functionality is implemented.
+Add `entities` and `repositories` packages when their functionality is implemented.
 Keep persistence entities out of API responses and controllers thin. A future `web/` directory will
 hold the console; it is not implemented yet.
 
