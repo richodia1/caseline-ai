@@ -12,12 +12,14 @@ Updated 28 December 2026. Configuration, automated fixtures and real calls are d
 - Check invalid AI responses fail closed, without a falsely labelled fallback.
 - Check signature validation, expired/reused codes, wrong-call rejection and bounded voice sessions.
 - Check simulated final voice prompts produce text replies and interruption suppresses stale output.
+- Run the opt-in local voice-protocol check with real Ollama, isolated data and fixture Twilio credentials:
+  `CASELINE_TEST_OLLAMA_VOICE=true ./mvnw -pl backend -Dtest=OllamaVoiceLiveTest test`.
 - Check phone transcripts refresh, remain read-only in the console, and stop updating after switching sessions or signing out.
 - Check console requests cannot confirm a telephone proposal and new transcript messages retain turn order.
 
 ## Before Submission
 
-- [ ] Configure real Twilio/AI credentials privately; verify access and spending limits.
+- [ ] Configure real Twilio credentials privately and verify ConversationRelay access/spending limits; Ollama requires no AI API key.
 - [ ] Pass `--preflight --deployment`, then explicitly run the read-only provider checks.
 - [ ] Verify trusted public HTTPS/WSS using a local tunnel or hosted app; arrange reliable access through judging.
 - [ ] Complete a real telephone conversation with the configured AI provider.

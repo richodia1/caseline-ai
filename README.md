@@ -179,6 +179,8 @@ node frontend/scripts/ui-smoke.mjs
 node frontend/scripts/transcript-smoke.mjs
 # Run while idle, without simultaneous browser tests or case updates; restores to a separate database:
 node scripts/database-smoke.mjs
+# Optional: real local Ollama through a simulated voice protocol, with an isolated test database:
+CASELINE_TEST_OLLAMA_VOICE=true ./mvnw -pl backend -Dtest=OllamaVoiceLiveTest test
 ```
 
 Run browser checks against the running fictional app. Install Chromium with
@@ -186,6 +188,11 @@ Run browser checks against the running fictional app. Install Chromium with
 existing Chrome executable. CASELINE_TEST_URL overrides the local URL. CASELINE_TEST_MUTATIONS=true
 exercises confirmation only on a disposable fictional database with open CL-1006.
 Screenshots go to ignored .local/. See [acceptance](docs/ACCEPTANCE.md) for live release gates.
+
+The optional voice-protocol check uses fixture Twilio credentials, loopback HTTP/WebSocket traffic,
+and the existing local Ollama model. It does not place a telephone call, convert speech, use a paid
+API, expose a public endpoint or change the running app's PostgreSQL data. Keep the local model idle
+during the check. It verifies protocol handling and database actions, not live Twilio connectivity.
 
 ## Structure
 

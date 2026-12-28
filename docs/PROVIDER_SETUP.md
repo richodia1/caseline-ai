@@ -83,6 +83,29 @@ That server service is not provisioned by the supplied Compose file; Mac setup i
 There is no paid AI API token usage in this local path. Hardware/electricity, hosting and Twilio
 Voice/ConversationRelay costs remain separate. No model training is required.
 
+### Local Voice-Protocol Check
+
+While waiting for Twilio account access, test the whole message path against the installed model:
+
+```bash
+CASELINE_TEST_OLLAMA_VOICE=true ./mvnw --batch-mode --no-transfer-progress -pl backend -Dtest=OllamaVoiceLiveTest test
+```
+
+This starts a separate loopback-only API on a random port with a disposable in-memory database.
+It ignores the private `.env`, uses fixture Twilio credentials, and sends signed webhook/relay
+messages directly to that local server. Only Ollama performs actual inference; no Twilio service
+is contacted. `CASELINE_TEST_OLLAMA_MODEL` selects another already-installed local model if needed.
+The test is skipped unless explicitly enabled, and is bounded to three minutes.
+
+The scenario checks case/evidence retrieval, an exact database count, an escalation proposal that
+does not yet modify the case, explicit confirmation, repeated-confirmation protection, audit and
+transcript persistence, viewer write denial, and rejection of reused relay tickets. A console turn
+cannot confirm the simulated phone session's proposal. The running app's database and voice flag
+are untouched. Keep other local model requests idle during the test.
+
+Passing this check is **not** proof of public TLS/WSS, telephone audio, speech recognition/synthesis,
+Twilio account access, real-call latency or a working external phone call. Those remain the next gate.
+
 ## Optional Cloud Providers
 
 OpenAI and Gemini remain supported if you later choose a paid/cloud model. Select an available,

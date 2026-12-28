@@ -4,17 +4,7 @@ import ai.caseline.dto.QueryIntent;
 import ai.caseline.enums.Channel;
 import ai.caseline.services.IntentService;
 import ai.caseline.services.VoiceAccessService;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.net.http.WebSocket;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 import java.util.Map;
-import java.util.concurrent.CompletionStage;
-import java.util.concurrent.LinkedBlockingQueue;
-import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -36,57 +26,25 @@ class VoiceRouteTest {
     @LocalServerPort int port;
     @Autowired VoiceAccessService access;
     @MockitoBean IntentService intents;
-    static final String ACCOUNT="AC"+"0".repeat(32), CALL="CA"+"2".repeat(32);
-    String sign(String url, Map<String,String> form) throws Exception {
-        var payload=new StringBuilder(url); new java.util.TreeMap<>(form).forEach((k,v)->payload.append(k).append(v));
-        var mac=javax.crypto.Mac.getInstance("HmacSHA1");
-        mac.init(new javax.crypto.spec.SecretKeySpec("1".repeat(32).getBytes(StandardCharsets.UTF_8),"HmacSHA1"));
-        return java.util.Base64.getEncoder().encodeToString(mac.doFinal(payload.toString().getBytes(StandardCharsets.UTF_8)));
-    }
-    HttpResponse<String> webhook(HttpClient client, String path, Map<String,String> form, String signature) throws Exception {
-        String body=form.entrySet().stream().map(e->URLEncoder.encode(e.getKey(),StandardCharsets.UTF_8)+"="+URLEncoder.encode(e.getValue(),StandardCharsets.UTF_8)).collect(java.util.stream.Collectors.joining("&"));
-        return client.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:"+port+path))
-                .header("X-Twilio-Signature",signature).header("Content-Type","application/x-www-form-urlencoded")
-                .POST(HttpRequest.BodyPublishers.ofString(body)).build(),HttpResponse.BodyHandlers.ofString());
-    }
+    static final String CALL="CA"+"2".repeat(32);
+
     @Test void signedWebhookAccessGateAndRealLocalWebsocketCompleteAFixtureTurn() throws Exception {
         when(intents.mode()).thenReturn("LIVE_AI");
         when(intents.interpret(anyString(),nullable(String.class))).thenReturn(new QueryIntent(QueryIntent.Kind.LATEST,"",Channel.ALL,2026,QueryIntent.Outcome.ALL));
-        try(var client=HttpClient.newHttpClient()) {
-            var form=Map.of("AccountSid",ACCOUNT,"CallSid",CALL,"To","+15005550006");
-            var incoming=webhook(client,"/twilio/voice",form,sign("https://voice.caseline-demo.org/twilio/voice",form));
-            assertThat(incoming.statusCode()).isEqualTo(200); assertThat(incoming.body()).contains("Gather","numDigits=\"8\"");
-            var code=access.issue("operator",true);
-            var exchange=Map.of("AccountSid",ACCOUNT,"CallSid",CALL,"To","+15005550006","Digits",code.code());
-            var connected=webhook(client,"/twilio/voice/access",exchange,sign("https://voice.caseline-demo.org/twilio/voice/access",exchange));
-            assertThat(connected.statusCode()).isEqualTo(200);
-            var document=javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(new java.io.ByteArrayInputStream(connected.body().getBytes(StandardCharsets.UTF_8)));
-            var relay=(org.w3c.dom.Element)document.getElementsByTagName("ConversationRelay").item(0);
-            assertThat(relay).isNotNull(); String externalUrl=relay.getAttribute("url"); String path=URI.create(externalUrl).getPath();
-            var received=new LinkedBlockingQueue<String>();
-            var socket=client.newWebSocketBuilder().header("X-Twilio-Signature",sign(externalUrl,Map.of()))
-                    .buildAsync(URI.create("ws://127.0.0.1:"+port+path),new WebSocket.Listener() {
-                        final StringBuilder parts=new StringBuilder();
-                        @Override public void onOpen(WebSocket ws) { ws.request(1); }
-                        @Override public CompletionStage<?> onText(WebSocket ws, CharSequence text, boolean last) {
-                            parts.append(text); if(last) {received.add(parts.toString());parts.setLength(0);} ws.request(1);return null;
-                        }
-                    }).get(5,TimeUnit.SECONDS);
-            try {
-                socket.sendText("{\"type\":\"setup\",\"callSid\":\""+CALL+"\",\"accountSid\":\""+ACCOUNT+"\"}",true).join();
-                socket.sendText("{\"type\":\"prompt\",\"voicePrompt\":\"latest case\",\"last\":true}",true).join();
-                assertThat(received.poll(5,TimeUnit.SECONDS)).contains("CL-1006","\"type\":\"text\"");
-            } finally {socket.sendClose(WebSocket.NORMAL_CLOSURE,"done").join();}
-            assertThatThrownBy(() -> client.newWebSocketBuilder().header("X-Twilio-Signature",sign(externalUrl,Map.of()))
-                    .buildAsync(URI.create("ws://127.0.0.1:"+port+path),new WebSocket.Listener(){}).join())
+        try(var client=new VoiceProtocolClient(port)) {
+            var externalUrl=client.exchange(CALL,access.issue("operator",true).code());
+            try(var relay=client.connect(externalUrl,CALL)) {
+                assertThat(relay.turn("latest case",5)).contains("CL-1006");
+            }
+            assertThatThrownBy(() -> client.connect(externalUrl,CALL))
                     .hasCauseInstanceOf(java.net.http.WebSocketHandshakeException.class);
         }
     }
     @Test void unsignedHttpAndWebsocketRequestsAreRejected() throws Exception {
-        try(var client=HttpClient.newHttpClient()) {
-            assertThat(webhook(client,"/twilio/voice",Map.of("AccountSid",ACCOUNT,"To","+15005550006"),"invalid").statusCode()).isEqualTo(403);
-            assertThatThrownBy(() -> client.newWebSocketBuilder().buildAsync(URI.create("ws://127.0.0.1:"+port+"/twilio/relay/unknown"),new WebSocket.Listener(){}).join())
-                    .hasCauseInstanceOf(java.net.http.WebSocketHandshakeException.class);
+        try(var client=new VoiceProtocolClient(port)) {
+            assertThat(client.webhook("/twilio/voice",Map.of("AccountSid",VoiceProtocolClient.ACCOUNT,"To",VoiceProtocolClient.NUMBER),"invalid")
+                    .statusCode()).isEqualTo(403);
+            assertThatThrownBy(client::connectUnsigned).hasCauseInstanceOf(java.net.http.WebSocketHandshakeException.class);
         }
     }
 }

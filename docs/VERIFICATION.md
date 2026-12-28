@@ -5,9 +5,9 @@ explicit local Ollama inference checks below; no real Twilio call has been verif
 
 | Check | Result |
 | --- | --- |
-| Java 21 Maven verification | 181 tests passed in the Docker build; no failures. One opt-in local-model test is skipped in ordinary builds and was run separately against Ollama |
+| Java 21 Maven verification | Latest native `clean verify`: 183 tests discovered, 181 passed, no failures/errors, two opt-in local-model tests skipped by default. Both optional checks have passed separately against Ollama |
 | TypeScript/Vite production build | Passed |
-| Docker multi-stage build | Passed with the frontend, transcript migration and Ollama/OpenAI/Gemini adapters; 181 automated tests passed |
+| Docker multi-stage build | Previous runtime build passed with the frontend, transcript migration and Ollama/OpenAI/Gemini adapters; 181 automated tests passed. Latest increment changes tests/docs only; the running image is unchanged |
 | OpenAI Luna request contract | Fixture-backed test passed: explicit `reasoning.effort=none`, strict JSON schema, `store=false` and 600 output tokens; other OpenAI model IDs and Gemini do not receive the Luna-specific option |
 | Local provider selection | Ollama / `qwen3:4b-instruct-2507-q4_K_M`; existing Mac runtime and model store reused, no model download and no paid API requests |
 | Ollama request contract | Fixture tests cover local origins, no API-key headers, schema validation, response limits, incomplete responses and no cloud fallback; metadata checks reject absent/cloud model fixtures |
@@ -19,6 +19,7 @@ explicit local Ollama inference checks below; no real Twilio call has been verif
 | Desktop browser, 1440 x 1000 | Login, evidence, assistant, exact count query, explicit escalation, audit and logout passed |
 | Mobile browser, 390 x 844 | Login, evidence, assistant, count query, audit and logout passed; no page-level horizontal overflow |
 | HTTP/WSS voice protocol | Signed local webhook, code exchange, socket setup, final prompt/reply and replay rejection passed with fixtures |
+| Local voice protocol with real Ollama | Opt-in `OllamaVoiceLiveTest` passed nine turns in isolated H2: operator case/evidence/count/propose/confirm/repeat/refusal plus viewer proposal/confirmation denial. Source IDs and count matched records; one confirmation audit event, version increment and 14 ordered operator transcript entries verified; console confirmation and reused relay ticket rejected |
 | Voice unit checks | Wrong call, partial prompt, interruption, setup timeout, expired/reused access codes and invalid signatures covered |
 | Transcript API | Owner access, cross-channel write rejection, same-timestamp message ordering and legacy-row preservation passed |
 | Phone transcript UI, 1440px and 390px | Fixture-backed auto-refresh, read-only controls, pause outside Assistant, stale-response cancellation, case-to-console transition, missing-history handling and logout passed; screenshots inspected |
@@ -45,6 +46,13 @@ it does not establish snapshot consistency across separate live reads during con
 The local browser test escalated fictional case CL-1006 and left its audit history intact.
 CL-1005 remains open for another rehearsal. No real transaction or external notification was sent.
 Do not interpret these checks as live-service verification or production certification.
+
+The new voice-protocol scenario uses fixture Twilio credentials and loopback HTTP/WebSocket messages;
+it is not a Twilio call and does not test audio, speech recognition/synthesis or public TLS/WSS.
+Its first model turn took 18.44 seconds and subsequent model turns took 3.30-5.45 seconds. Literal
+confirmation turns took under 0.02 seconds because confirmation is enforced by application code,
+not delegated to the model. The test ignores `.env` and does not change the running PostgreSQL data.
+Live Twilio calling remains disabled while the operator waits for the promo code.
 
 The first Ollama evaluation misrouted an evidence follow-up and later returned an invalid case ID
 for an unsupported request. The prompt and local output schema were tightened, and the five checks

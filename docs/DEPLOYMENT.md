@@ -104,6 +104,10 @@ The integration implements Twilio's [message protocol](https://www.twilio.com/do
 and Java SDK [signature validation](https://www.twilio.com/docs/usage/security).
 
 1. Open Assistant in the authenticated console and generate an access code.
+   With Ollama, first ask a case question in a separate console conversation to load the model and
+   check its response time. The tested Intel Mac's first protocol turn took about 18 seconds;
+   subsequent model turns took roughly 3-6 seconds. This is not a measured real-call latency and
+   is not a guarantee on other hardware. Keep Ollama running and evaluate spoken pacing before recording.
 2. Call the displayed Twilio number; enter eight digits on the telephone keypad.
 3. Ask for the latest case and why it was flagged; compare spoken source IDs to recorded evidence.
 4. Ask for confirmed ATM fraud cases in the year shown in the records; verify the exact database count.
