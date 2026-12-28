@@ -11,7 +11,7 @@ class SystemStatusServiceTest {
         var status = new SystemStatusService().getStatus();
 
         assertThat(status.application()).isEqualTo("caseline-ai");
-        assertThat(status.stage()).isEqualTo(ImplementationStage.FOUNDATION);
+        assertThat(status.stage()).isEqualTo(ImplementationStage.WORKSPACE);
         assertThat(status.liveVoiceAvailable()).isFalse();
     }
 }

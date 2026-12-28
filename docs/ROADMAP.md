@@ -2,6 +2,31 @@
 
 Created 8 December 2026. This is a development plan, not a claim that voice features already work.
 
+## Incremental Delivery
+
+Updated 28 December 2026. Each "next" moves one focused increment forward on a feature branch,
+with tests and a pull request. Percentages are planning estimates for the hackathon MVP, not
+production-readiness scores. A pending credential or real-call check must not be marked complete.
+
+| Step | Milestone | Target | Status |
+| --- | --- | --- | --- |
+| 1 | Java API foundation and repeatable tests | 10% | Implemented; foundation PR merged. |
+| 2 | Provider setup, secrets and connection checks | 20% | Preflight implemented; real credentials, provider choice, ConversationRelay access and deployment hostname not verified. |
+| 3 | First real two-way telephone conversation | 35% | HTTP/WSS routes, access codes and AI adapters implemented; fixture-backed protocol tests pass. Actual provider call remains unverified. |
+| 4 | Case database, authentication and role-protected access | 45% | PostgreSQL migration and six fictional cases; session/CSRF and operator/viewer checks tested. Single workspace only. |
+| 5 | Evidence-grounded case lookup and explanation tools | 55% | Recorded evidence and source IDs implemented; no model-generated evidence or fraud verdicts. |
+| 6 | Exact channel/date/outcome management questions | 65% | UTC calendar-year counts implemented; arbitrary date ranges deferred. |
+| 7 | Confirmed escalation and audit history | 75% | Confirmation, expiry, version checks and duplicate protection implemented. Free-form notes deferred outside this focused MVP. |
+| 8 | React operator console | 85% | Cases, assistant, review queue and audit; phone transcripts auto-refresh and are read-only in the console. |
+| 9 | Public access, security and end-to-end reliability | 95% | Local Docker/PostgreSQL running; tunnel guidance, HTTPS/WSS template and offline deployment preflight provided. Public access remains unverified. |
+| 10 | Judge access, public demo video and submission package | 100% | Rehearsal and acceptance checklist prepared. Live demo access, video and submission remain outstanding. |
+
+Current estimate: approximately 70%. Later local-code steps were implemented while provider setup
+remains pending; table percentages are milestone targets, not a claim of linear completion.
+See [provider setup](PROVIDER_SETUP.md) for commands and the outstanding completion gate.
+The first complete demonstration should be a call that retrieves a fictional case, explains its
+recorded evidence, and confirms an escalation visible in the operator console.
+
 ## Foundation
 
 - Java 21 API with separate controllers, DTOs, enums and services.
@@ -17,7 +42,8 @@ This milestone alone is not an eligible working voice-agent submission.
 - Confirm a Twilio account, voice-capable number and ConversationRelay access.
 - Select an LLM provider and budget; keep credentials in local/server secret storage only.
 - Implement signature-validated Twilio webhooks and the secure WebSocket conversation endpoint.
-- Stream model responses, handle interruptions and recover from timeouts.
+- Return bounded spoken responses, handle interruptions and fail clearly on timeouts.
+  Provider-token streaming is deferred; this MVP sends a complete database-backed response per turn.
 - Disclose that the caller is speaking with an AI assistant.
 
 Acceptance: a real telephone call holds a two-way conversation with the deployed service.
@@ -37,7 +63,7 @@ No model-generated SQL or unrestricted database access.
 
 ## Confirmed Actions and Console
 
-- Confirm-before-write tools for notes and escalation, with idempotency and audit records.
+- Confirm-before-write escalation, with idempotency and audit records. Notes are deferred.
 - A React/TypeScript console for cases, conversation summaries and action history.
 - Minimum necessary data passed to the model, with a documented retention policy.
 - No payment release, account blocking or automatic fraud adjudication.
@@ -47,7 +73,7 @@ Interrupted, repeated and unauthorised requests cannot silently change cases.
 
 ## Deployment and Reliability
 
-- Server deployment behind HTTPS/WSS, with secrets outside the repository.
+- Public HTTPS/WSS through a development tunnel or hosted deployment, with secrets outside the repository.
 - Bounded call duration, usage limits, rate limits and safe error messages.
 - Tests for silence, interruptions, ambiguous requests, unknown cases and provider failures.
 - End-to-end checks from a phone outside the development machine's network.
