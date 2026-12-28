@@ -12,12 +12,14 @@ Updated 28 December 2026. Configuration, automated fixtures and real calls are d
 - Check invalid AI responses fail closed, without a falsely labelled fallback.
 - Check signature validation, expired/reused codes, wrong-call rejection and bounded voice sessions.
 - Check simulated final voice prompts produce text replies and interruption suppresses stale output.
+- Check phone transcripts refresh, remain read-only in the console, and stop updating after switching sessions or signing out.
+- Check console requests cannot confirm a telephone proposal and new transcript messages retain turn order.
 
 ## Before Submission
 
 - [ ] Configure real Twilio/AI credentials privately; verify access and spending limits.
 - [ ] Pass `--preflight --deployment`, then explicitly run the read-only provider checks.
-- [ ] Deploy to the server and verify trusted public HTTPS/WSS.
+- [ ] Verify trusted public HTTPS/WSS using a local tunnel or hosted app; arrange reliable access through judging.
 - [ ] Complete a real telephone conversation with the configured AI provider.
 - [ ] Verify spoken evidence, counts, confirmation, disconnect recovery procedure and viewer denial.
 - [ ] Restore a database backup into an isolated database.

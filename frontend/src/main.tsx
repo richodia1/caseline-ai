@@ -51,6 +51,7 @@ type Audit = {
   occurredAt: string;
 };
 type Message = {
+  id?: string;
   role: string;
   content: string;
   mode?: string;
@@ -72,6 +73,10 @@ type CallSession = {
 };
 let csrf = "";
 
+class ApiError extends Error {
+  constructor(message: string, readonly status: number) { super(message); }
+}
+
 async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(path, {
     ...options,
@@ -84,17 +89,20 @@ async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
   });
   if (!response.ok) {
     if (response.status === 401) window.dispatchEvent(new Event("signed-out"));
-    throw new Error(
+    throw new ApiError(
       (
         {
           401: "Your session ended. Sign in again.",
           403: "This action is not permitted. Refresh and sign in again.",
+          404: "This record is no longer available.",
+          409: "Phone transcripts are read-only in the console.",
           429: "Too many requests. Please wait one minute.",
           410: "This conversation has ended. Start a new conversation.",
           503: "Live voice is not configured yet.",
         } as Record<number, string>
       )[response.status] ||
         "The request could not be completed. Please try again.",
+      response.status,
     );
   }
   return response.status === 204 ? (undefined as T) : response.json();
@@ -133,6 +141,9 @@ function App() {
   const [prompt, setPrompt] = useState("");
   const [pending, setPending] = useState(false);
   const [callSessions, setCallSessions] = useState<CallSession[]>([]);
+  const [historySelection, setHistorySelection] = useState<CallSession | null>(null);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState("");
   const [code, setCode] = useState<{
     code: string;
     expiresAt: string;
@@ -140,11 +151,34 @@ function App() {
   } | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
   const sending = useRef(false);
+  const conversationGeneration = useRef(0);
+  const sessionIdentity = useRef("");
+  const phoneHistory = historySelection?.transport === "TWILIO";
+
+  function resetConversation() {
+    conversationGeneration.current++;
+    sending.current = false;
+    setBusy(false);
+    setChatId("");
+    setMessages([]);
+    setPending(false);
+    setPrompt("");
+    setHistorySelection(null);
+    setHistoryLoading(false);
+    setHistoryError("");
+  }
+  function clearSession() {
+    sessionIdentity.current = "";
+    setSession(null);
+    resetConversation();
+    setCases([]); setEvents([]); setSelected(null); setCallSessions([]); setCode(null);
+  }
 
   async function loadSession() {
     try {
       const value = await api<Session>("/api/v1/session");
       csrf = value.csrfToken;
+      sessionIdentity.current = value.username;
       setSession(value);
     } catch (e) {
       setError((e as Error).message);
@@ -153,20 +187,25 @@ function App() {
     }
   }
   async function refresh() {
+    const owner = sessionIdentity.current;
+    if (!owner) return;
     const rows = await api<Case[]>("/api/v1/cases");
+    if (sessionIdentity.current !== owner) return;
     setCases(rows);
     setSelected((old) =>
       old ? rows.find((r) => r.id === old.id) || null : null,
     );
-    setEvents(await api<Audit[]>("/api/v1/audit"));
-    setCallSessions(await api<CallSession[]>("/api/v1/conversations"));
+    const audit = await api<Audit[]>("/api/v1/audit");
+    if (sessionIdentity.current !== owner) return;
+    setEvents(audit);
+    const recent = await api<CallSession[]>("/api/v1/conversations");
+    if (sessionIdentity.current !== owner) return;
+    setCallSessions(recent);
   }
   useEffect(() => {
     void loadSession();
     const handler = () => {
-      setSession(null);
-      setChatId("");
-      setMessages([]);
+      clearSession();
       void loadSession();
     };
     window.addEventListener("signed-out", handler);
@@ -181,6 +220,40 @@ function App() {
     );
     return () => clearInterval(timer);
   }, [session?.username]);
+  useEffect(() => {
+    if (!historySelection || !session?.username || page !== "Assistant") {
+      setHistoryLoading(false);
+      return;
+    }
+    const selection = historySelection;
+    const controller = new AbortController();
+    let cancelled = false;
+    let timer: number | undefined;
+    setHistoryLoading(true);
+    setHistoryError("");
+    async function updateHistory() {
+      let retry = selection.transport === "TWILIO";
+      try {
+        const rows = await api<Message[]>(`/api/v1/conversations/${selection.id}/turns`, { signal: controller.signal });
+        if (cancelled) return;
+        setMessages((old) => old.length === rows.length && old.every((message, i) =>
+          message.id === rows[i].id && message.content === rows[i].content && message.mode === rows[i].mode
+        ) ? old : rows);
+        setHistoryError("");
+      } catch (e) {
+        if (cancelled) return;
+        setHistoryError((e as Error).message);
+        if (e instanceof ApiError && [401, 403, 404, 410].includes(e.status)) retry = false;
+      } finally {
+        if (!cancelled) {
+          setHistoryLoading(false);
+          if (retry) timer = window.setTimeout(() => void updateHistory(), 3000);
+        }
+      }
+    }
+    void updateHistory();
+    return () => { cancelled = true; controller.abort(); window.clearTimeout(timer); };
+  }, [historySelection, session?.username, page]);
   useEffect(() => {
     bottom.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, [messages, busy]);
@@ -222,25 +295,32 @@ function App() {
   async function logout() {
     try {
       await post("/api/logout");
-      setSession(null); setMessages([]); setChatId(""); setCode(null); setPending(false);
+      clearSession();
       await loadSession();
     } catch (e) { setError((e as Error).message); }
   }
   async function send(text: string) {
-    if (sending.current || !text.trim()) return;
+    if (sending.current || historyLoading || !text.trim()) return;
+    const generation = conversationGeneration.current;
+    const existingId = phoneHistory ? "" : chatId;
     sending.current = true;
     setBusy(true);
     setError("");
     setPage("Assistant");
     setPrompt("");
-    setMessages((old) => [...old, { role: "user", content: text }]);
+    setHistorySelection(null);
+    setHistoryError("");
+    setChatId(existingId);
+    setMessages((old) => [...(phoneHistory ? [] : old), { role: "user", content: text }]);
     try {
       const id =
-        chatId || (await post<{ id: string }>("/api/v1/conversations")).id;
+        existingId || (await post<{ id: string }>("/api/v1/conversations")).id;
+      if (generation !== conversationGeneration.current) return;
       setChatId(id);
       const result = await post<Reply>(`/api/v1/conversations/${id}/turns`, {
         text,
       });
+      if (generation !== conversationGeneration.current) return;
       setMessages((old) => [
         ...old,
         {
@@ -255,22 +335,22 @@ function App() {
         setSelected(cases.find((row) => row.id === result.caseId) || null);
       await refresh();
     } catch (e) {
+      if (generation !== conversationGeneration.current) return;
       setError((e as Error).message);
       setPending(false);
     } finally {
-      sending.current = false;
-      setBusy(false);
+      if (generation === conversationGeneration.current) {
+        sending.current = false;
+        setBusy(false);
+      }
     }
   }
-  async function showHistory(id: string) {
+  function showHistory(call: CallSession) {
     if (busy) return;
-    try {
-      setMessages(await api<Message[]>(`/api/v1/conversations/${id}/turns`));
-      setChatId(id);
-      setPending(false);
-    } catch (e) {
-      setError((e as Error).message);
-    }
+    resetConversation();
+    setChatId(call.id);
+    setHistorySelection(call);
+    setHistoryLoading(true);
   }
   const visible = cases.filter(
     (row) =>
@@ -566,7 +646,7 @@ function App() {
                     ))}
                     <button
                       className="primary full"
-                      disabled={busy}
+                      disabled={busy || historyLoading}
                       onClick={() => void send(`Explain case ${selected.id}`)}
                     >
                       <MessageSquare size={16} /> Discuss case
@@ -574,7 +654,7 @@ function App() {
                     {session.canWrite && selected.status === "OPEN" && (
                       <button
                         className="secondary full"
-                        disabled={busy}
+                        disabled={busy || historyLoading}
                         onClick={() =>
                           void send(`Escalate case ${selected.id}`)
                         }
@@ -601,24 +681,21 @@ function App() {
                 <div>
                   <Headphones size={20} />
                   <strong>
-                    {chatId ? "Case conversation" : "New conversation"}
+                    {phoneHistory ? "Phone transcript" : chatId ? "Case conversation" : "New conversation"}
                   </strong>
                 </div>
                 <button
                   className="icon light"
                   title="New conversation"
                   disabled={busy}
-                  onClick={() => {
-                    setChatId("");
-                    setMessages([]);
-                    setPending(false);
-                  }}
+                  onClick={resetConversation}
                 >
                   <Plus size={20} />
                 </button>
               </div>
+              {historyError && <p className="error transcript-error" role="alert">{historyError}</p>}
               <div className="messages" aria-live="polite">
-                {messages.length === 0 && (
+                {messages.length === 0 && !phoneHistory && !historyLoading && !historyError && (
                   <div className="welcome">
                     <div className="assistant-mark">
                       <Headphones size={30} />
@@ -643,9 +720,9 @@ function App() {
                   </div>
                 )}
                 {messages.map((message, index) => (
-                  <article key={index} className={`message ${message.role}`}>
+                  <article key={message.id || index} className={`message ${message.role}`}>
                     <span className="message-label">
-                      {message.role === "user" ? "You" : "CaseLine"}
+                      {message.role === "user" ? phoneHistory ? "Caller" : "You" : "CaseLine"}
                       {message.mode === "UNAVAILABLE" ? " / unavailable" : ""}
                     </span>
                     <p>{message.content}</p>
@@ -661,14 +738,14 @@ function App() {
                     )}
                   </article>
                 ))}
-                {busy && (
+                {(busy || historyLoading) && (
                   <div className="thinking">
-                    <span className="dot" /> Checking records...
+                    <span className="dot" /> {historyLoading ? "Loading conversation..." : "Checking records..."}
                   </div>
                 )}
                 <div ref={bottom} />
               </div>
-              {pending && (
+              {pending && !phoneHistory && (
                 <div className="confirmation">
                   <span>Escalation awaiting confirmation</span>
                   <button
@@ -689,7 +766,12 @@ function App() {
                   </button>
                 </div>
               )}
-              <form
+              {phoneHistory ? (
+                <div className="transcript-footer" role="status">
+                  <span><Phone size={15} /> Read-only transcript</span>
+                  <span><RefreshCw size={14} /> {historyError ? "Refresh unavailable" : "Auto-refresh"}</span>
+                </div>
+              ) : <form
                 className="composer"
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -702,16 +784,16 @@ function App() {
                   maxLength={1000}
                   value={prompt}
                   onChange={(e) => setPrompt(e.target.value)}
-                  disabled={busy}
+                  disabled={busy || historyLoading}
                 />
                 <button
                   className="primary icon"
                   title="Send message"
-                  disabled={busy || !prompt.trim()}
+                  disabled={busy || historyLoading || !prompt.trim()}
                 >
                   <Send size={18} />
                 </button>
-              </form>
+              </form>}
             </section>
             <aside className="conversation-side">
               <section>
@@ -751,7 +833,8 @@ function App() {
                     <button
                       key={call.id}
                       className={`session-row ${chatId === call.id ? "current" : ""}`}
-                      onClick={() => void showHistory(call.id)}
+                      aria-pressed={chatId === call.id}
+                      onClick={() => showHistory(call)}
                       disabled={busy}
                     >
                       {call.transport === "TWILIO" ? (

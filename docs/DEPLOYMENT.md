@@ -1,7 +1,35 @@
-# Deployment and First Real Call
+# Public Access and First Real Call
 
 Use fictional records only. This is a single-instance hackathon demo, not a production banking system.
 Real calls and model requests can incur provider charges.
+
+A dedicated server is optional. The hackathon requires a working agent and judge testing access,
+not a particular hosting provider. See the [official rules](https://twilio.devpost.com/rules).
+Finish local checks first; choose a tunnel for development or persistent hosting for availability.
+
+## Local Voice Testing
+
+Twilio documents [ngrok for local ConversationRelay development](https://www.twilio.com/en-us/blog/voice-ai-build-voice-bots-conversation-relay).
+No tunnel is started automatically by this project.
+
+1. Before exposing the app, configure distinct generated operator/viewer/database passwords in
+   `.env`, set `SESSION_COOKIE_SECURE=true`, and keep AI/voice disabled until provider setup is ready.
+   Keep `CASELINE_DEMO=true`; use fictional data only. Follow the database password rotation note
+   below if the existing PostgreSQL volume was initialized with a different password.
+2. Run the local Compose app. Install and authenticate ngrok using its official setup instructions,
+   then run `ngrok http http://127.0.0.1:8280`.
+3. Set `CASELINE_PUBLIC_BASE_URL` to the assigned HTTPS origin and `CASELINE_DOMAIN` to its bare
+   hostname. Configure provider values privately; confirm account access and spending limits before
+   enabling `CASELINE_AI_LIVE` and `CASELINE_VOICE_ENABLED`.
+4. Use `docker compose run --rm --no-deps -T api --preflight --deployment`, then opt into provider
+   metadata checks as described in [provider setup](PROVIDER_SETUP.md).
+5. Apply settings with `docker compose up --no-build -d api`. Sign in using the **HTTPS tunnel URL**,
+   not the localhost URL, because cookies are now secure. Configure the Twilio webhook and follow
+   the first-call checklist below. If the tunnel hostname changes, update both the app and webhook.
+
+This route uses `compose.yml` only, not the Caddy/server override. The Mac, app, tunnel and network
+must stay running for calls to reach the agent. Local testing is not a promise of judging-period
+availability; choose a reliable access arrangement before submission.
 
 ## Server
 

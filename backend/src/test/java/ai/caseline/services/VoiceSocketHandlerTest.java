@@ -38,9 +38,9 @@ class VoiceSocketHandlerTest {
     @AfterEach void stop() { handler.stop(); }
     @Test void finalPromptProducesTwilioTextMessageButPartialPromptDoesNot() throws Exception {
         var socket=socket(); setup(socket);
-        when(conversations.turn("conversation","operator","latest case")).thenReturn(new ConversationReply("conversation","CL-1006 evidence.","LIVE_AI",List.of(),"CL-1006",false));
+        when(conversations.voiceTurn("conversation","operator","latest case")).thenReturn(new ConversationReply("conversation","CL-1006 evidence.","LIVE_AI",List.of(),"CL-1006",false));
         handler.handleMessage(socket,new TextMessage("{\"type\":\"prompt\",\"last\":false,\"voicePrompt\":\"latest\"}"));
-        verify(conversations,never()).turn(anyString(),anyString(),anyString());
+        verify(conversations,never()).voiceTurn(anyString(),anyString(),anyString());
         handler.handleMessage(socket,new TextMessage("{\"type\":\"prompt\",\"last\":true,\"voicePrompt\":\"latest case\"}"));
         var message=ArgumentCaptor.forClass(WebSocketMessage.class);
         verify(socket,timeout(3000)).sendMessage(message.capture());
@@ -55,7 +55,7 @@ class VoiceSocketHandlerTest {
     }
     @Test void interruptSuppressesStaleAnswer() throws Exception {
         var socket=socket(); setup(socket); var started=new CountDownLatch(1); var release=new CountDownLatch(1);
-        when(conversations.turn(anyString(),anyString(),anyString())).thenAnswer(call -> {
+        when(conversations.voiceTurn(anyString(),anyString(),anyString())).thenAnswer(call -> {
             started.countDown(); release.await(3,TimeUnit.SECONDS);
             return new ConversationReply("conversation","stale","LIVE_AI",List.of(),null,false);
         });

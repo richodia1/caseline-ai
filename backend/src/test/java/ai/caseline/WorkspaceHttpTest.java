@@ -164,5 +164,51 @@ class WorkspaceHttpTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM conversation WHERE id='old'",Long.class)).isZero();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM audit_event",Long.class)).isEqualTo(1);
     }
+    @Test void phoneHistoryIsReadableByOwnerButConsoleCannotConfirmOrAppendToIt() throws Exception {
+        String id = conversations.create("operator", true, "TWILIO");
+        var proposal = conversations.voiceTurn(id, "operator", "escalate CL-1006");
+        assertThat(proposal.confirmationRequired()).isTrue();
+        try (var operator = new Client("operator"); var viewer = new Client("viewer")) {
+            String path = "/api/v1/conversations/" + id + "/turns";
+            var history = operator.request("GET", path, null, null);
+            assertThat(history.statusCode()).isEqualTo(200);
+            assertThat(node(history).size()).isEqualTo(2);
+            assertThat(viewer.request("GET", path, null, null).statusCode()).isEqualTo(404);
+            assertThat(operator.request("POST", path, "{\"text\":\"confirm escalation\"}", "application/json").statusCode()).isEqualTo(409);
+            assertThat(status()).isEqualTo("OPEN");
+            assertThat(conversations.history(id, "operator")).hasSize(2);
+            assertThat(jdbc.queryForObject("SELECT turns FROM conversation WHERE id=?", Integer.class, id)).isEqualTo(1);
+            assertThat(conversations.voiceTurn(id, "operator", "confirm escalation").text()).contains("now in the Fraud Operations");
+            assertThat(status()).isEqualTo("ESCALATED");
+        }
+    }
+    @Test void phoneChannelCannotWriteIntoAConsoleConversation() {
+        String id = conversations.create("operator", true, "CONSOLE");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> conversations.voiceTurn(id, "operator", "latest case"))
+                .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class,
+                        e -> assertThat(e.getStatusCode().value()).isEqualTo(409));
+        assertThat(conversations.history(id, "operator")).isEmpty();
+    }
+    @Test void messagesRemainInTurnOrderWhenAllTimestampsAreEqual() throws Exception {
+        try (var c = new Client("operator")) {
+            String id = c.start();
+            String first = "latest case", second = "Explain CL-1005";
+            String firstReply = c.ask(id, first).path("text").asString();
+            String secondReply = c.ask(id, second).path("text").asString();
+            var history = conversations.history(id, "operator");
+            assertThat(history).extracting(m -> m.get("content")).containsExactly(first, firstReply, second, secondReply);
+            assertThat(history).extracting(m -> m.get("id")).doesNotHaveDuplicates();
+        }
+    }
+    @Test void legacyTranscriptRowsRemainBeforeNewSequencedMessages() {
+        String id = conversations.create("operator", true, "CONSOLE");
+        jdbc.update("INSERT INTO conversation_turn (id,conversation_id,role,content,mode,created_at) VALUES (?,?,?,?,?,?)",
+                "legacy-user", id, "user", "Historical question", "LOCAL_REHEARSAL", OffsetDateTime.parse("2026-12-28T11:00:00Z"));
+        conversations.turn(id, "operator", "latest case");
+        var history = conversations.history(id, "operator");
+        assertThat(history).hasSize(3);
+        assertThat(history.getFirst().get("content")).isEqualTo("Historical question");
+        assertThat(history.get(1).get("content")).isEqualTo("latest case");
+    }
     String status() { return jdbc.queryForObject("SELECT status FROM fraud_case WHERE id='CL-1006'",String.class); }
 }

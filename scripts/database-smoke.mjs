@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 
 // Restores a memory-held dump into a new temporary database, never over the live database.
+// Run while the workspace is idle: comparing live counts is not a shared-snapshot concurrency check.
 const docker = (...args) => execFileSync('docker', ['compose', 'exec', '-T', 'database', ...args], {maxBuffer: 32 * 1024 * 1024});
 const temporary = `caseline_restore_check_${process.pid}`;
 const counts = database => docker('psql', '-U', 'caseline', '-d', database, '-At', '-c',

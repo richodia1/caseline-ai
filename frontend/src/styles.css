@@ -656,6 +656,24 @@ tr.selected {
   flex: 1;
   font-size: 12px;
 }
+.transcript-footer {
+  border-top: 1px solid #e4eae5;
+  padding: 15px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px;
+  color: #547465;
+  font-size: 11px;
+}
+.transcript-footer span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.transcript-error {
+  margin: 12px 15px 0;
+}
 .confirmation {
   padding: 12px 18px;
   background: #fbf5e8;

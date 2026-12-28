@@ -40,27 +40,38 @@ public class ConversationService {
     }
     public List<Map<String,Object>> history(String id, String owner) {
         own(id, owner, false);
-        return jdbc.query("SELECT role,content,mode,created_at FROM conversation_turn WHERE conversation_id = ? ORDER BY created_at,id",
+        return jdbc.query("SELECT role,content,mode,created_at,id FROM conversation_turn WHERE conversation_id = ? "
+                        + "ORDER BY CASE WHEN message_sequence IS NULL THEN 0 ELSE 1 END,message_sequence,created_at,id",
                 (r,n) -> Map.<String,Object>of("role", r.getString(1), "content", r.getString(2), "mode", r.getString(3),
-                        "at", r.getObject(4, OffsetDateTime.class).toInstant()), id);
+                        "at", r.getObject(4, OffsetDateTime.class).toInstant(), "id", r.getString(5)), id);
     }
     public List<Map<String,Object>> recent(String owner) {
         return jdbc.query("SELECT id,transport,created_at,turns FROM conversation WHERE owner = ? ORDER BY created_at DESC LIMIT 20",
                 (r,n) -> Map.<String,Object>of("id", r.getString(1), "transport", r.getString(2),
                         "createdAt", r.getObject(3, OffsetDateTime.class).toInstant(), "turns", r.getInt(4)), owner);
     }
-    private record Session(String current, boolean write, int turns, OffsetDateTime created) { }
+    private record Session(String current, boolean write, int turns, OffsetDateTime created, String transport) { }
     private Session own(String id, String owner, boolean lock) {
         return jdbc.query("SELECT * FROM conversation WHERE id = ? AND owner = ?" + (lock ? " FOR UPDATE" : ""),
                 (r,n) -> new Session(r.getString("current_case"), r.getBoolean("can_write"), r.getInt("turns"),
-                        r.getObject("created_at", OffsetDateTime.class)), id, owner).stream().findFirst()
+                        r.getObject("created_at", OffsetDateTime.class), r.getString("transport")), id, owner).stream().findFirst()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     }
     @Transactional
     public ConversationReply turn(String id, String owner, String question) {
+        return processTurn(id, owner, question, "CONSOLE");
+    }
+    @Transactional
+    public ConversationReply voiceTurn(String id, String owner, String question) {
+        return processTurn(id, owner, question, "TWILIO");
+    }
+    private ConversationReply processTurn(String id, String owner, String question, String transport) {
         limits.check("turn:" + owner, 30);
         if (question == null || question.isBlank() || question.length() > 1000) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         var session = own(id, owner, true);
+        if (!session.transport.equals(transport)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Use the conversation's original channel.");
+        }
         if (session.turns >= 40 || session.created.plusHours(1).isBefore(OffsetDateTime.now(clock))) {
             throw new ResponseStatusException(HttpStatus.GONE, "Start a new session.");
         }
@@ -80,8 +91,8 @@ public class ConversationService {
                 reply = new ConversationReply(id, "The AI service is unavailable. No case was changed. You can still inspect case evidence in the console.", "UNAVAILABLE", List.of(), session.current, false);
             }
         }
-        saveTurn(id, "user", question, reply.mode());
-        saveTurn(id, "assistant", reply.text(), reply.mode());
+        saveTurn(id, "user", question, reply.mode(), session.turns * 2 + 1);
+        saveTurn(id, "assistant", reply.text(), reply.mode(), session.turns * 2 + 2);
         return reply;
     }
     private ConversationReply resolve(String id, String owner, Session session, QueryIntent intent) {
@@ -136,8 +147,9 @@ public class ConversationService {
     private ConversationReply reply(String id, String text, List<String> sources, String caseId, boolean pending) {
         return new ConversationReply(id, text, intents.mode(), sources, caseId, pending);
     }
-    private void saveTurn(String id, String role, String content, String mode) {
-        jdbc.update("INSERT INTO conversation_turn VALUES (?,?,?,?,?,?)", UUID.randomUUID().toString(), id, role, content, mode, OffsetDateTime.now(clock));
+    private void saveTurn(String id, String role, String content, String mode, int sequence) {
+        jdbc.update("INSERT INTO conversation_turn (id,conversation_id,role,content,mode,created_at,message_sequence) VALUES (?,?,?,?,?,?,?)",
+                UUID.randomUUID().toString(), id, role, content, mode, OffsetDateTime.now(clock), sequence);
     }
     @Scheduled(fixedDelay = 3_600_000)
     public void purgeOldConversations() {

@@ -17,8 +17,8 @@ production-readiness scores. A pending credential or real-call check must not be
 | 5 | Evidence-grounded case lookup and explanation tools | 55% | Recorded evidence and source IDs implemented; no model-generated evidence or fraud verdicts. |
 | 6 | Exact channel/date/outcome management questions | 65% | UTC calendar-year counts implemented; arbitrary date ranges deferred. |
 | 7 | Confirmed escalation and audit history | 75% | Confirmation, expiry, version checks and duplicate protection implemented. Free-form notes deferred outside this focused MVP. |
-| 8 | React operator console | 85% | Cases, assistant, review queue and audit; desktop/mobile smoke checks pass. |
-| 9 | Server deployment, security and end-to-end reliability | 95% | Local Docker/PostgreSQL running; HTTPS/WSS template and offline deployment preflight tested. Public deployment remains unverified. |
+| 8 | React operator console | 85% | Cases, assistant, review queue and audit; phone transcripts auto-refresh and are read-only in the console. |
+| 9 | Public access, security and end-to-end reliability | 95% | Local Docker/PostgreSQL running; tunnel guidance, HTTPS/WSS template and offline deployment preflight provided. Public access remains unverified. |
 | 10 | Judge access, public demo video and submission package | 100% | Rehearsal and acceptance checklist prepared. Live demo access, video and submission remain outstanding. |
 
 Current estimate: approximately 70%. Later local-code steps were implemented while provider setup
@@ -73,7 +73,7 @@ Interrupted, repeated and unauthorised requests cannot silently change cases.
 
 ## Deployment and Reliability
 
-- Server deployment behind HTTPS/WSS, with secrets outside the repository.
+- Public HTTPS/WSS through a development tunnel or hosted deployment, with secrets outside the repository.
 - Bounded call duration, usage limits, rate limits and safe error messages.
 - Tests for silence, interruptions, ambiguous requests, unknown cases and provider failures.
 - End-to-end checks from a phone outside the development machine's network.

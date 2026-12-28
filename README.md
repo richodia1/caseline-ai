@@ -134,6 +134,16 @@ Only literal **confirm escalation** can commit a proposal. The model cannot bypa
 Cancellation, expiry, a changed case version or another question invalidates the proposal.
 Escalation writes a local review-queue state; it sends no external email/SMS.
 
+Open a phone conversation under Recent sessions to watch its persisted transcript refresh every
+three seconds while Assistant is selected. This is a read-only transcript view, not a call-status
+indicator or proof of a live connection. The console cannot append to or confirm a phone conversation;
+telephone turns stay on the signed Twilio channel. Starting a new conversation or discussing a case
+from the case list creates a separate console conversation. Existing console histories remain resumable.
+
+New messages have a stable per-conversation sequence, even when timestamps match. Migration V2
+preserves legacy messages in their previous timestamp/ID order before new sequenced messages; it
+does not infer the original order of old messages whose timestamps were identical.
+
 ## Boundaries and Controls
 
 - One workspace, two configured roles; not enterprise SSO or multi-tenancy.
@@ -154,7 +164,9 @@ Escalation writes a local review-queue state; it sends no external email/SMS.
 ```bash
 bash scripts/build.sh
 node frontend/scripts/ui-smoke.mjs
-# Against the running local Compose database; uses a separate temporary restore database:
+# Isolated UI fixtures for phone transcript polling, read-only controls and stale-response handling:
+node frontend/scripts/transcript-smoke.mjs
+# Run while idle, without simultaneous browser tests or case updates; restores to a separate database:
 node scripts/database-smoke.mjs
 ```
 

@@ -67,7 +67,7 @@ public class VoiceSocketHandler extends TextWebSocketHandler {
                     call.cancel(); int generation = call.generation.get();
                     call.pending = workers.submit(() -> {
                         try {
-                            var reply = conversations.turn(call.conversation, call.grant.owner(), question);
+                            var reply = conversations.voiceTurn(call.conversation, call.grant.owner(), question);
                             if (generation == call.generation.get() && call.socket.isOpen()) send(call, reply.text());
                         } catch (Exception e) {
                             if (generation == call.generation.get() && call.socket.isOpen()) {
