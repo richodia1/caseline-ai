@@ -3,8 +3,19 @@ spring:
     name: caseline-ai
   config:
     import: optional:file:.env[.properties]
+  datasource:
+    url: ${DATABASE_URL:jdbc:h2:file:./.local/caseline;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH}
+    username: ${DATABASE_USER:sa}
+    password: ${DATABASE_PASSWORD:}
+    hikari:
+      maximum-pool-size: 5
 
 caseline:
+  demo: ${CASELINE_DEMO:true}
+  ai-live: ${CASELINE_AI_LIVE:false}
+  voice-enabled: ${CASELINE_VOICE_ENABLED:false}
+  operator-password: ${CASELINE_OPERATOR_PASSWORD:practice-only-change-me}
+  viewer-password: ${CASELINE_VIEWER_PASSWORD:read-only-change-me}
   integrations:
     public-base-url: ${CASELINE_PUBLIC_BASE_URL:}
     twilio:
@@ -22,6 +33,15 @@ server:
   error:
     include-message: never
     include-stacktrace: never
+  servlet:
+    session:
+      timeout: 30m
+      cookie:
+        http-only: true
+        secure: ${SESSION_COOKIE_SECURE:false}
+        same-site: strict
+  tomcat:
+    max-http-form-post-size: 16KB
 
 management:
   endpoints:

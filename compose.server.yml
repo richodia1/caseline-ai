@@ -1,0 +1,28 @@
+services:
+  database:
+    environment:
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?Set a unique database password in .env}
+  api:
+    environment:
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:?Set a unique database password in .env}
+      CASELINE_OPERATOR_PASSWORD: ${CASELINE_OPERATOR_PASSWORD:?Set a unique operator password in .env}
+      CASELINE_VIEWER_PASSWORD: ${CASELINE_VIEWER_PASSWORD:?Set a unique viewer password in .env}
+      SESSION_COOKIE_SECURE: "true"
+  proxy:
+    image: caddy:2-alpine
+    environment:
+      CASELINE_DOMAIN: ${CASELINE_DOMAIN:?Set the public hostname in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api
+    restart: unless-stopped
+    mem_limit: 128m
+volumes:
+  caddy_data:
+  caddy_config:

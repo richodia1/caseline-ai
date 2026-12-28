@@ -1,5 +1,5 @@
 package ai.caseline.enums;
 
 public enum ImplementationStage {
-    FOUNDATION
+    FOUNDATION, WORKSPACE
 }

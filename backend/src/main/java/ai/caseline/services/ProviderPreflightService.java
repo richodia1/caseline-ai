@@ -53,8 +53,8 @@ public class ProviderPreflightService {
         return new PreflightReport(valid, remoteChecksRequested, verified, false, checks, List.of(
                 "Confirm ConversationRelay onboarding and access in the Twilio Console.",
                 "Deploy and verify public HTTPS/WSS connectivity; URL syntax alone does not prove reachability.",
-                "Verify model generation, streaming and tool calling with an agreed usage budget in Step 3.",
-                "Complete a real two-way telephone call in Step 3; no voice endpoints exist yet."));
+                "Verify model structured intent generation with an agreed usage budget; metadata access is not inference verification.",
+                "Complete a real two-way telephone call using a console access code; configured endpoints are not proof of a working call."));
     }
 
     private static void add(List<PreflightCheck> checks, String name, boolean valid, String error) {

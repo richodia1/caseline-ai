@@ -9,6 +9,11 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
+import ai.caseline.config.ProviderHttpConfiguration;
+import ai.caseline.services.ProviderAccessService;
+import ai.caseline.services.ProviderPreflightService;
 
 @SpringBootApplication
 @EnableConfigurationProperties(IntegrationProperties.class)
@@ -18,7 +23,7 @@ public class CaseLineApplication {
             System.err.println("Use --preflight --check-providers for read-only provider checks.");
             System.exit(2);
         }
-        var application = new SpringApplication(CaseLineApplication.class);
+        var application = new SpringApplication(Arrays.asList(args).contains("--preflight") ? PreflightApplication.class : CaseLineApplication.class);
         if (!Arrays.asList(args).contains("--preflight")) {
             application.run(args);
             return;
@@ -35,4 +40,9 @@ public class CaseLineApplication {
         }
         System.exit(exitCode);
     }
+
+    @Configuration(proxyBeanMethods = false)
+    @EnableConfigurationProperties(IntegrationProperties.class)
+    @Import({ProviderHttpConfiguration.class, ProviderAccessService.class, ProviderPreflightService.class, ProviderPreflightCommand.class})
+    static class PreflightApplication { }
 }

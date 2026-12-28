@@ -1,4 +1,19 @@
 services:
+  database:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: caseline
+      POSTGRES_USER: caseline
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:-local-database-only}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U caseline -d caseline"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+    mem_limit: 256m
   api:
     build: .
     ports:
@@ -13,6 +28,19 @@ services:
       AI_PROVIDER: ${AI_PROVIDER:-}
       AI_MODEL: ${AI_MODEL:-}
       AI_API_KEY: ${AI_API_KEY:-}
+      DATABASE_URL: jdbc:postgresql://database:5432/caseline
+      DATABASE_USER: caseline
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:-local-database-only}
+      CASELINE_DEMO: ${CASELINE_DEMO:-true}
+      CASELINE_AI_LIVE: ${CASELINE_AI_LIVE:-false}
+      CASELINE_VOICE_ENABLED: ${CASELINE_VOICE_ENABLED:-false}
+      CASELINE_OPERATOR_PASSWORD: ${CASELINE_OPERATOR_PASSWORD:-practice-only-change-me}
+      CASELINE_VIEWER_PASSWORD: ${CASELINE_VIEWER_PASSWORD:-read-only-change-me}
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+    depends_on:
+      database:
+        condition: service_healthy
+    restart: unless-stopped
     mem_limit: 512m
     security_opt:
       - no-new-privileges:true
@@ -21,3 +49,5 @@ services:
     read_only: true
     tmpfs:
       - /tmp
+volumes:
+  postgres_data:

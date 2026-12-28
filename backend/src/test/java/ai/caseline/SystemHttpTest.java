@@ -17,6 +17,7 @@ import tools.jackson.databind.json.JsonMapper;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
+        "spring.datasource.url=jdbc:h2:mem:system;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
         "CASELINE_PUBLIC_BASE_URL=https://voice.caseline-demo.org",
         "TWILIO_ACCOUNT_SID=fixture-account-not-real",
         "TWILIO_AUTH_TOKEN=fixture-token-not-real",
@@ -51,7 +52,7 @@ class SystemHttpTest {
         assertThat(response.statusCode()).isEqualTo(200);
         assertThat(response.headers().firstValue("Content-Type").orElse("")).contains("application/json");
         assertThat(json.path("application").asString()).isEqualTo("caseline-ai");
-        assertThat(json.path("stage").asString()).isEqualTo("FOUNDATION");
+        assertThat(json.path("stage").asString()).isEqualTo("WORKSPACE");
         assertThat(json.path("liveVoiceAvailable").isBoolean()).isTrue();
         assertThat(json.path("liveVoiceAvailable").asBoolean()).isFalse();
     }
@@ -72,7 +73,7 @@ class SystemHttpTest {
     @ValueSource(strings = {"/actuator/env", "/actuator/configprops", "/actuator/beans", "/api/v1/voice",
             "/api/v1/system/preflight", "/api/v1/providers"})
     void doesNotExposeConfigurationOrUnimplementedVoiceEndpoints(String path) throws Exception {
-        assertThat(get(path).statusCode()).isEqualTo(404);
+        assertThat(get(path).statusCode()).isEqualTo(401);
     }
 
     private HttpResponse<String> get(String path) throws Exception {

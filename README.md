@@ -1,143 +1,167 @@
 # CaseLine AI
 
-A voice AI assistant for fraud investigation, evidence-based case explanations, and controlled escalation.
+A voice-first investigation workspace: retrieve a case, explain its recorded evidence, ask for exact
+yearly counts, and explicitly confirm an escalation to the Fraud Operations review queue.
 
-**Status: foundation with provider setup checks.** This repository contains a Java 21 / Spring Boot
-REST API, health probes, automated tests, container configuration, and a private command-line
-preflight for Twilio and AI configuration. The optional remote preflight checks account/number and
-model metadata access. It does **not** yet make telephone calls, generate AI responses, store fraud
-cases, or provide a React interface. It is not ready for hackathon submission or production use.
+**Hackathon MVP in development.** Includes a local rehearsal, authenticated React console, PostgreSQL
+persistence, Twilio ConversationRelay endpoints, and OpenAI/Gemini intent adapters. A real provider-backed
+call and public server deployment still require verification. Local rehearsal is **not** a Twilio call
+and does **not** use an AI model. This is not a production fraud platform.
 
-## Run Locally
+## Quick Start
 
-Prerequisites: JDK 21 or later, with `JAVA_HOME` pointing to that JDK. Maven is downloaded by the
-included wrapper on first use; a separate Maven installation is not required.
-
-On macOS with JDK 21 installed:
-
-```bash
-export JAVA_HOME=$(/usr/libexec/java_home -v 21)
-./mvnw --batch-mode --no-transfer-progress clean verify
-java -jar backend/target/caseline-api.jar
-```
-
-The API binds to loopback by default:
-
-- Status: http://127.0.0.1:8280/api/v1/system/status
-- Health: http://127.0.0.1:8280/actuator/health
-- Liveness: http://127.0.0.1:8280/actuator/health/liveness
-- Readiness: http://127.0.0.1:8280/actuator/health/readiness
-
-Expected status response:
-
-```json
-{"application":"caseline-ai","stage":"FOUNDATION","liveVoiceAvailable":false}
-```
-
-An `UP` health response means the Java application is running, not that voice or AI integrations work.
-There is no web UI or Swagger UI in this first increment.
-To use a different port: `SERVER_PORT=8281 java -jar backend/target/caseline-api.jar`.
-
-## Provider Setup
-
-Follow [provider setup](docs/PROVIDER_SETUP.md) for accounts, secrets and the remaining manual checks.
-The application reads an optional `.env` in its working directory, or process environment variables.
-Use the unquoted `KEY=value` format in `.env.example`; do not put secrets in commands, commits or chat.
-No credentials are needed to build, run tests or start the foundation API.
-
-After building, check configuration without making network requests:
-
-```bash
-java -jar backend/target/caseline-api.jar --preflight
-```
-
-Explicitly check provider access using read-only requests:
-
-```bash
-java -jar backend/target/caseline-api.jar --preflight --check-providers
-```
-
-These commands exit instead of starting an HTTP server. Reports contain check names and safe messages,
-not credentials, account identifiers, phone numbers or raw provider responses. Missing configuration
-returns exit code 1; no provider requests are sent until all configuration checks pass. Preflight
-success never means that ConversationRelay, AI generation, public HTTPS/WSS or a real call works.
-
-## Docker
-
-With Docker Engine running:
+With Docker Engine and Compose:
 
 ```bash
 docker compose up --build -d
-curl --fail http://127.0.0.1:8280/actuator/health
-docker compose down
 ```
 
-The container runs as a non-root user and is published on localhost only. To change the host port,
-set `CASELINE_HTTP_PORT` in your shell or a local `.env` file (see `.env.example`).
-The Dockerfile runs the same Maven test suite during its build.
-Compose passes the selected provider settings as environment variables; `.env` is not copied into
-the image. Do not publish `docker compose config` output or container inspection output after adding
-secrets, because those tools can display environment values.
+Open **http://127.0.0.1:8280**. Console and API share one origin.
+
+| Local-only account | Password | Permissions |
+| --- | --- | --- |
+| `operator` | `practice-only-change-me` | Read cases, propose and confirm escalations |
+| `viewer` | `read-only-change-me` | Read cases, evidence, statistics and audit |
+
+These are loopback-only rehearsal defaults, not credentials for a public server. Set distinct strong
+passwords before deployment. The app rejects these defaults when secure cookies are enabled.
+Compose does not publish PostgreSQL to the host.
+
+Stop without deleting the database: `docker compose down`. **Do not add `-v`** unless you intend to
+delete the volume. Use another open case or an isolated Compose project to repeat a demonstration.
+
+### Without Docker
+
+Prerequisites: Java 21 and Node 22.12+ (or another Vite-supported version).
 
 ```bash
-docker compose run --rm --no-deps api --preflight
+export JAVA_HOME=$(/usr/libexec/java_home -v 21) # macOS
+bash scripts/build.sh
+"$JAVA_HOME/bin/java" -jar backend/target/caseline-api.jar
 ```
 
-Add `--check-providers` only when you intend to send the read-only checks. The normal container startup
-does not contact providers. A running Docker Engine is needed to test the container path.
+The standalone JAR uses a file-backed H2 database under `.local/`. Docker uses PostgreSQL 17.
+For frontend development run the API and `npm --prefix frontend run dev`; the console is then at
+http://127.0.0.1:5200 with an API proxy to port 8280. Never expose Vite publicly.
 
-## Planned Experience
+## Demonstrate the Workflow
 
-An authorised investigator will be able to call the agent, retrieve a case, ask why it was flagged,
-request exact statistics, and confirm an escalation. The assistant will not independently declare
-fraud or authorise financial transactions.
+1. Sign in as operator, open CL-1006, and inspect its two evidence sources.
+2. Open Assistant and ask **What is the latest case?**
+3. Ask **Why was this case flagged?** The answer cites recorded evidence, not a new fraud verdict.
+4. Ask **How many confirmed fraud cases came from ATM this year?** Counts come from parameterized SQL.
+5. Ask **Escalate this case**. The proposal alone does not change its status.
+6. Say or select **Confirm escalation** within two minutes. Inspect Review queue and Audit trail.
+7. Repeating confirmation must not create another escalation. A viewer cannot perform the write.
 
-Planned stack:
+Six entirely synthetic cases are seeded once when `CASELINE_DEMO=true` and the database is empty.
+Dates are relative to initial seeding, in UTC. Amounts are fictional GBP amounts. No OEFMS code,
+financial dataset, real customer information, credentials or recordings are included.
 
-- Twilio Programmable Voice and ConversationRelay for telephone and speech interaction.
-- A pretrained language model, provider to be selected, for conversation and constrained tool calls.
-- Java 21 / Spring Boot for authenticated tools and application logic.
-- PostgreSQL for fictional cases, notes and audit records.
-- React / TypeScript for the operator console.
-- Docker and HTTPS/WSS deployment on a server.
+## Where the AI Runs
 
-No model training or fraud-research dataset is required for this voice MVP.
+```text
+Investigator -> signed-in console -> one-time telephone access code
+Telephone -> Twilio Voice + DTMF access gate -> ConversationRelay (speech/text conversion)
+          -> signed WSS -> Java conversation service
+          -> OpenAI Responses OR Gemini generateContent (structured intent)
+          -> allowlisted case/count/propose operation -> database-backed answer
+          -> ConversationRelay -> spoken reply
+Explicit confirmation -> version-checked database update + audit -> operator console
+```
+
+The pretrained model maps questions into a small validated intent schema. It does not receive the
+database, produce SQL, supply count values, confirm actions, or decide fraud outcomes. Evidence
+explanations are assembled from stored evidence and source IDs. AI provides natural-language intent;
+Twilio provides telephone and speech services. No training, embeddings or RAG pipeline is claimed.
+
+`CASELINE_AI_LIVE=false` uses a limited deterministic rehearsal parser. With `true`, provider failures
+are reported as unavailable; the app never silently labels rehearsal as live AI. Both adapters have
+fixture tests. Actual model availability and inference remain live deployment checks.
+
+## Configuration
+
+Follow [provider setup](docs/PROVIDER_SETUP.md) and [deployment](docs/DEPLOYMENT.md).
+Keep secrets in a local/server .env or secret manager, never Git, screenshots or chat.
+
+| Variable | Purpose |
+| --- | --- |
+| CASELINE_DEMO | Seed fictional data on an empty database; not an authentication bypass |
+| CASELINE_AI_LIVE | Real model intent extraction |
+| CASELINE_VOICE_ENABLED | Signed Twilio endpoints and access codes |
+| CASELINE_PUBLIC_BASE_URL | Exact public HTTPS origin for signature verification |
+| TWILIO_ACCOUNT_SID / TWILIO_AUTH_TOKEN / TWILIO_PHONE_NUMBER | Account owning the voice number |
+| AI_PROVIDER / AI_MODEL / AI_API_KEY | openai or gemini, structured-output-capable model and key |
+| CASELINE_OPERATOR_PASSWORD / CASELINE_VIEWER_PASSWORD | Distinct passwords, 16+ characters on HTTPS |
+| DATABASE_URL / DATABASE_USER / DATABASE_PASSWORD | JDBC settings; Compose supplies URL/user |
+| SESSION_COOKIE_SECURE | true behind HTTPS, mandatory for live voice |
+
+Preflight works without a database or HTTP server:
+
+```bash
+java -jar backend/target/caseline-api.jar --preflight
+java -jar backend/target/caseline-api.jar --preflight --check-providers
+```
+
+The second command makes opt-in read-only metadata requests. Neither proves a working call or inference.
+System status deliberately keeps liveVoiceAvailable false: it is not a dynamic provider health check.
+The console reports configured modes, not verified availability. Health UP means app/database health.
+
+## API Contract
+
+Fetch GET /api/v1/session, then send its csrfToken as X-CSRF-TOKEN on writes. Sign in with form-encoded
+POST /api/login; fetch a fresh token afterward. Sign out with POST /api/logout.
+
+| Method | Endpoint | Result |
+| --- | --- | --- |
+| GET | /api/v1/cases | Latest 100 cases with evidence |
+| GET | /api/v1/cases/{id} | One case |
+| GET | /api/v1/audit | Latest 100 audit entries |
+| GET / POST | /api/v1/conversations | Own recent sessions / create session |
+| GET | /api/v1/conversations/{id}/turns | Own history |
+| POST | /api/v1/conversations/{id}/turns | {"text":"What is the latest case?"} |
+| POST | /api/v1/voice/access-codes | Single-use 8-digit DTMF code |
+| POST | /twilio/voice | Signed Twilio form webhook; access challenge |
+| POST | /twilio/voice/access | Signed code exchange; ConversationRelay TwiML |
+| WSS | /twilio/relay/{ticket} | Signed, single-use, call-bound handshake |
+
+Turns return conversationId, text, mode, sources, caseId and confirmationRequired.
+Only literal **confirm escalation** can commit a proposal. The model cannot bypass confirmation.
+Cancellation, expiry, a changed case version or another question invalidates the proposal.
+Escalation writes a local review-queue state; it sends no external email/SMS.
+
+## Boundaries and Controls
+
+- One workspace, two configured roles; not enterprise SSO or multi-tenancy.
+- Cookie sessions, CSRF protection, password hashing, login/request limits and no credential endpoint.
+- Twilio SDK signature validation and call-bound single-use tickets; caller ID is not authentication.
+- Five-minute access codes, 90-second tickets, eight-minute phone sessions, 40 turns per conversation.
+- Four concurrent calls/AI requests; 12-second AI request timeout.
+- Evidence lookup, UTC calendar-year counts and confirmed escalation only. No payment/account changes.
+- Confirmed means an analyst-recorded outcome. Flagged means open or escalated. Counts use observation dates.
+- Conversation text expires after seven days (hourly cleanup). Audit records persist; no automatic audit deletion.
+- No application audio recording. Twilio/provider data policies apply; questions reach the selected AI provider.
+- Administrators can access the database; this is not a tamper-proof ledger.
+- Complete database-backed answers are sent as text turns. Provider-token streaming and call reconnect recovery are not implemented.
+- In-memory access tickets/rate counters require one API replica. Persistent case data lives in the database.
+
+## Verification
+
+```bash
+bash scripts/build.sh
+node frontend/scripts/ui-smoke.mjs
+# Against the running local Compose database; uses a separate temporary restore database:
+node scripts/database-smoke.mjs
+```
+
+Run browser checks against the running fictional app. Install Chromium with
+`cd frontend && npx playwright install chromium`, or set PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH to an
+existing Chrome executable. CASELINE_TEST_URL overrides the local URL. CASELINE_TEST_MUTATIONS=true
+exercises confirmation only on a disposable fictional database with open CL-1006.
+Screenshots go to ignored .local/. See [acceptance](docs/ACCEPTANCE.md) for live release gates.
 
 ## Structure
 
-```text
-backend/
-  src/main/java/ai/caseline/
-    cli/           Private command-line setup checks
-    config/        Provider settings and HTTP client configuration
-    controllers/   HTTP endpoints
-    dto/           Request and response contracts
-    enums/         Shared application enums
-    services/      Application behaviour
-  src/main/resources/application.yml
-  src/test/java/ai/caseline/
-docs/              Implementation and submission roadmap
-pom.xml            Maven reactor, Java and Spring Boot versions
-compose.yml        Local container entry point
-```
-
-Add `entities` and `repositories` packages when their functionality is implemented.
-Keep persistence entities out of API responses and controllers thin. A future `web/` directory will
-hold the console; it is not implemented yet.
-
-## Project Boundaries
-
-CaseLine AI is a new, independently runnable project. No code, data, models, credentials, or documents
-have been copied from OEFMS. That private platform is not a build or runtime dependency.
-Any future integration must use authenticated APIs and remain optional; the public demo must work
-with fictional cases without access to private infrastructure.
-
-Never commit `.env` files, Twilio/LLM credentials, call recordings, transcripts, real customer records,
-or downloaded fraud datasets. The only current endpoints expose application status and health;
-case access and write operations must not be added without appropriate authentication and authorisation.
-
-See [the roadmap](docs/ROADMAP.md) for milestones and acceptance checks.
-
-## Licence
-
-[Apache License 2.0](LICENSE). Third-party services and any future datasets have their own terms.
+Backend packages separate entities, enums, repositories, services, controllers, DTOs and configuration.
+Frontend contains the React/TypeScript console. Deploy and Compose provide server templates.
+No private OEFMS dependency is required. Licensed under [Apache 2.0](LICENSE).

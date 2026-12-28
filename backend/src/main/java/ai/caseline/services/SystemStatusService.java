@@ -7,6 +7,6 @@ import org.springframework.stereotype.Service;
 @Service
 public class SystemStatusService {
     public SystemStatusResponse getStatus() {
-        return new SystemStatusResponse("caseline-ai", ImplementationStage.FOUNDATION, false);
+        return new SystemStatusResponse("caseline-ai", ImplementationStage.WORKSPACE, false);
     }
 }

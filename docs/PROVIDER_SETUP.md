@@ -1,7 +1,7 @@
 # Twilio and AI Provider Setup
 
-Step 2 prepares provider access. Step 3 will implement conversation and voice endpoints.
-Do not point a live phone number at CaseLine yet: no voice webhook or WebSocket route exists.
+Provider preflight checks formats and optional metadata access. The voice endpoints are now implemented;
+follow [deployment and first call](DEPLOYMENT.md) before pointing a number at a public server.
 
 ## Local Configuration
 
@@ -20,7 +20,7 @@ The application reads the file as properties; it does not execute it as a shell 
 | `TWILIO_ACCOUNT_SID` | Account SID for the account or subaccount that owns the telephone number. |
 | `TWILIO_AUTH_TOKEN` | That account's Auth Token. Keep it secret; do not use test credentials or an API key SID here. |
 | `TWILIO_PHONE_NUMBER` | An existing voice-capable Twilio number in E.164 format. |
-| `AI_PROVIDER` | `openai` or `gemini`; this selects the metadata check, not a working conversation engine. |
+| `AI_PROVIDER` | `openai` or `gemini`; selects metadata checks and, when explicitly enabled, live intent inference. |
 | `AI_MODEL` | A text model ID available to your provider account, without a URL or `models/` prefix. |
 | `AI_API_KEY` | A project API key for the selected provider. Keep it secret. |
 
@@ -38,7 +38,7 @@ silently selected, and no account credits, phone numbers or subscriptions are pu
    [Gemini API documentation](https://ai.google.dev/gemini-api/docs). OpenAI API usage is separate from
    a ChatGPT subscription; verify the API project's available credits and billing settings.
 4. Choose a hostname for your server and plan DNS, a valid TLS certificate and WebSocket forwarding.
-   Step 3 will add the actual voice routes. Do not expose the database or development ports publicly.
+   Follow the deployment guide for the voice routes. Do not expose the database or development ports publicly.
 
 ## Offline Preflight
 
@@ -91,8 +91,9 @@ Step 2 is not complete until the operator has confirmed:
 - [ ] The model metadata check passes with that account.
 - [ ] Server hostname, DNS/TLS/WSS deployment approach and access are agreed.
 
-A real two-way call, AI generation, interruption handling, and signature-validated voice endpoints
-remain Step 3. Never infer caller identity from caller ID alone when case access is added later.
+Real two-way calls and AI generation still need provider-backed verification. Signature-validated
+endpoints and interruption handling have fixture tests, which are not proof of a real call. The voice
+access gate binds a short-lived console code to a role; caller ID is not authentication.
 
 ## References
 

@@ -1,8 +1,16 @@
+FROM node:22-alpine AS console
+WORKDIR /workspace/frontend
+COPY frontend/package*.json ./
+RUN npm ci --no-audit --no-fund
+COPY frontend/ ./
+RUN npm run build
+
 FROM maven:3.10.2-eclipse-temurin-21 AS build
 WORKDIR /workspace
 COPY pom.xml ./
 COPY backend/pom.xml backend/pom.xml
 COPY backend/src backend/src
+COPY --from=console /workspace/frontend/dist frontend/dist
 RUN mvn --batch-mode --no-transfer-progress clean verify
 
 FROM eclipse-temurin:21-jre
