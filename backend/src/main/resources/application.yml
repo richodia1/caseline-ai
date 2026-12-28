@@ -11,6 +11,7 @@ spring:
       maximum-pool-size: 5
 
 caseline:
+  domain: ${CASELINE_DOMAIN:}
   demo: ${CASELINE_DEMO:true}
   ai-live: ${CASELINE_AI_LIVE:false}
   voice-enabled: ${CASELINE_VOICE_ENABLED:false}

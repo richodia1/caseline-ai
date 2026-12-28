@@ -21,7 +21,11 @@ public class ProviderPreflightService {
     }
 
     public PreflightReport check(boolean remoteChecksRequested) {
-        var checks = new ArrayList<PreflightCheck>();
+        return check(remoteChecksRequested, List.of());
+    }
+
+    public PreflightReport check(boolean remoteChecksRequested, List<PreflightCheck> prerequisites) {
+        var checks = new ArrayList<>(prerequisites);
         add(checks, "CASELINE_PUBLIC_BASE_URL", isPublicHttpsOrigin(properties.publicBaseUrl()),
                 "Set a public HTTPS hostname origin, without credentials, path, query or fragment.");
         add(checks, "TWILIO_ACCOUNT_SID", properties.twilio().accountSid().matches("AC[0-9a-fA-F]{32}"),

@@ -101,9 +101,13 @@ Preflight works without a database or HTTP server:
 ```bash
 java -jar backend/target/caseline-api.jar --preflight
 java -jar backend/target/caseline-api.jar --preflight --check-providers
+# Full live-server configuration check, still offline:
+java -jar backend/target/caseline-api.jar --preflight --deployment
 ```
 
-The second command makes opt-in read-only metadata requests. Neither proves a working call or inference.
+The second command makes opt-in read-only metadata requests. The third also checks the hostname,
+passwords, secure cookies, PostgreSQL selection and live flags without making requests.
+None of these checks proves a working call or inference.
 System status deliberately keeps liveVoiceAvailable false: it is not a dynamic provider health check.
 The console reports configured modes, not verified availability. Health UP means app/database health.
 

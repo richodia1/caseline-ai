@@ -53,6 +53,11 @@ This validates formats only. It does not resolve DNS, send credentials, call Twi
 or open a listening HTTP port. Missing/invalid settings appear as `FAILED`; remote checks remain
 `NOT_RUN`. Exit code 0 means configuration syntax passed, not that service access is verified.
 
+For the public live-demo configuration, add `--deployment` to also check the matching hostname,
+secure cookies, deployment passwords, PostgreSQL settings and enabled AI/voice switches. See
+[server preflight](DEPLOYMENT.md). It is intentionally stricter than local rehearsal. When combined
+with `--check-providers`, **all** deployment and provider-format checks must pass before any request.
+
 ## Explicit Read-Only Provider Checks
 
 ```bash
@@ -79,7 +84,7 @@ does not prove that a generation request will succeed. Real credentials have to 
 from the mocked provider responses used by automated tests.
 
 Exit code 0 means the requested checks passed. Exit code 1 means configuration or provider checks
-failed. `--check-providers` without `--preflight` returns exit code 2 rather than starting a server.
+failed. `--check-providers` or `--deployment` without `--preflight` returns exit code 2 rather than starting a server.
 
 ## Completion Gate
 

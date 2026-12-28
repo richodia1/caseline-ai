@@ -18,7 +18,7 @@ production-readiness scores. A pending credential or real-call check must not be
 | 6 | Exact channel/date/outcome management questions | 65% | UTC calendar-year counts implemented; arbitrary date ranges deferred. |
 | 7 | Confirmed escalation and audit history | 75% | Confirmation, expiry, version checks and duplicate protection implemented. Free-form notes deferred outside this focused MVP. |
 | 8 | React operator console | 85% | Cases, assistant, review queue and audit; desktop/mobile smoke checks pass. |
-| 9 | Server deployment, security and end-to-end reliability | 95% | Local Docker/PostgreSQL running; HTTPS/WSS server template provided. Public deployment remains unverified. |
+| 9 | Server deployment, security and end-to-end reliability | 95% | Local Docker/PostgreSQL running; HTTPS/WSS template and offline deployment preflight tested. Public deployment remains unverified. |
 | 10 | Judge access, public demo video and submission package | 100% | Rehearsal and acceptance checklist prepared. Live demo access, video and submission remain outstanding. |
 
 Current estimate: approximately 70%. Later local-code steps were implemented while provider setup

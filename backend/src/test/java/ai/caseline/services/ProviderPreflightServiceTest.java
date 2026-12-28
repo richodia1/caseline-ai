@@ -150,7 +150,8 @@ class ProviderPreflightServiceTest {
     void consoleReportAndConfigurationToStringNeverContainSecretValues() {
         var properties = validProperties();
         var output = new ByteArrayOutputStream();
-        var command = new ProviderPreflightCommand(new ProviderPreflightService(properties, access));
+        var deployment = mock(DeploymentPreflightService.class);
+        var command = new ProviderPreflightCommand(new ProviderPreflightService(properties, access), deployment);
 
         int exitCode = command.run(false, new PrintStream(output, true, StandardCharsets.UTF_8));
         String text = output.toString(StandardCharsets.UTF_8);
@@ -162,6 +163,7 @@ class ProviderPreflightServiceTest {
         assertThat(text + properties + properties.twilio() + properties.ai())
                 .doesNotContain(properties.twilio().accountSid(), properties.twilio().authToken(),
                         properties.twilio().phoneNumber(), properties.ai().apiKey(), properties.publicBaseUrl());
+        verifyNoInteractions(deployment);
     }
 
     private static IntegrationProperties validProperties() {

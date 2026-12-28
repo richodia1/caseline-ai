@@ -10,7 +10,8 @@ Real calls and model requests can incur provider charges.
 2. Clone the repository and create `.env` from `.env.example`. Restrict it with `chmod 600 .env`.
    Do not put secrets in Git, screenshots or chat.
 3. Set `CASELINE_DOMAIN` to the hostname and `CASELINE_PUBLIC_BASE_URL` to its exact HTTPS origin.
-   Set distinct generated operator/viewer passwords of 16+ characters and a unique database password.
+   Set distinct generated operator/viewer/database passwords of 16+ characters. Operator/viewer
+   passwords must fit within 72 UTF-8 bytes. Random hex values avoid Compose/property-file escaping.
 4. Set `SESSION_COOKIE_SECURE=true`. Keep `CASELINE_DEMO=true` for fictional hackathon data.
 5. Configure `AI_PROVIDER`, a structured-output-capable `AI_MODEL` and `AI_API_KEY`.
    Enable `CASELINE_AI_LIVE=true` when ready to make real requests.
@@ -18,7 +19,27 @@ Real calls and model requests can incur provider charges.
    and onboarding in that account before enabling `CASELINE_VOICE_ENABLED=true`.
 
 ```bash
-docker compose -f compose.yml -f compose.server.yml up --build -d
+docker compose -f compose.yml -f compose.server.yml build api
+docker compose -f compose.yml -f compose.server.yml run --rm --no-deps -T api --preflight --deployment
+```
+
+Stop and fix any `FAILED` checks before starting the server. This offline command checks provider
+formats, hostname/origin agreement, secure cookies, distinct non-default passwords, PostgreSQL
+selection, and enabled AI/voice switches. It starts neither the API nor the database, opens no HTTP
+port, and makes no provider requests. Reports contain setting names and results, not values.
+The disposable container is removed on exit; see the [Compose run reference](https://docs.docker.com/reference/cli/docker/compose/run/).
+The check does not resolve DNS, obtain TLS, authenticate to PostgreSQL or prove a working call.
+
+Once the offline check passes, explicitly request the read-only provider metadata checks:
+
+```bash
+docker compose -f compose.yml -f compose.server.yml run --rm --no-deps -T api --preflight --deployment --check-providers
+```
+
+Only after the requested checks pass and account access/budget have been confirmed:
+
+```bash
+docker compose -f compose.yml -f compose.server.yml up --no-build -d
 docker compose -f compose.yml -f compose.server.yml ps
 ```
 
@@ -30,6 +51,17 @@ If another proxy owns ports 80/443, configure its equivalent HTTPS/WSS routes in
 Check `/actuator/health`, then sign in over HTTPS. Health UP is not proof of AI or Twilio access.
 Ask a question and verify a real AI-mode reply, not an unavailable message. An incompatible model
 fails closed instead of silently reverting to rehearsal.
+
+The same offline check is available with Java 21, without Docker:
+
+```bash
+java -jar backend/target/caseline-api.jar --preflight --deployment
+```
+
+For this form set `DATABASE_URL` and `DATABASE_USER` in the environment or `.env`; Compose normally
+supplies them. It still does not connect to that database. `--deployment` requires `--preflight`,
+otherwise the process exits with code 2 without starting a server. Code 1 means failed checks;
+code 0 means only that the requested checks passed, not that the service is live.
 
 ## Twilio and First Call
 

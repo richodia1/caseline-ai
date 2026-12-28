@@ -14,13 +14,15 @@ import org.springframework.context.annotation.Import;
 import ai.caseline.config.ProviderHttpConfiguration;
 import ai.caseline.services.ProviderAccessService;
 import ai.caseline.services.ProviderPreflightService;
+import ai.caseline.services.DeploymentPreflightService;
 
 @SpringBootApplication
 @EnableConfigurationProperties(IntegrationProperties.class)
 public class CaseLineApplication {
     public static void main(String[] args) {
-        if (Arrays.asList(args).contains("--check-providers") && !Arrays.asList(args).contains("--preflight")) {
-            System.err.println("Use --preflight --check-providers for read-only provider checks.");
+        if ((Arrays.asList(args).contains("--check-providers") || Arrays.asList(args).contains("--deployment"))
+                && !Arrays.asList(args).contains("--preflight")) {
+            System.err.println("Use --preflight with --deployment or --check-providers; these options do not start a server.");
             System.exit(2);
         }
         var application = new SpringApplication(Arrays.asList(args).contains("--preflight") ? PreflightApplication.class : CaseLineApplication.class);
@@ -36,13 +38,14 @@ public class CaseLineApplication {
         int exitCode;
         try (var context = application.run(args)) {
             exitCode = context.getBean(ProviderPreflightCommand.class)
-                    .run(Arrays.asList(args).contains("--check-providers"), System.out);
+                    .run(Arrays.asList(args).contains("--check-providers"), Arrays.asList(args).contains("--deployment"), System.out);
         }
         System.exit(exitCode);
     }
 
     @Configuration(proxyBeanMethods = false)
     @EnableConfigurationProperties(IntegrationProperties.class)
-    @Import({ProviderHttpConfiguration.class, ProviderAccessService.class, ProviderPreflightService.class, ProviderPreflightCommand.class})
+    @Import({ProviderHttpConfiguration.class, ProviderAccessService.class, ProviderPreflightService.class,
+            DeploymentPreflightService.class, ProviderPreflightCommand.class})
     static class PreflightApplication { }
 }

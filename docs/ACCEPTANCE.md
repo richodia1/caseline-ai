@@ -16,6 +16,7 @@ Updated 28 December 2026. Configuration, automated fixtures and real calls are d
 ## Before Submission
 
 - [ ] Configure real Twilio/AI credentials privately; verify access and spending limits.
+- [ ] Pass `--preflight --deployment`, then explicitly run the read-only provider checks.
 - [ ] Deploy to the server and verify trusted public HTTPS/WSS.
 - [ ] Complete a real telephone conversation with the configured AI provider.
 - [ ] Verify spoken evidence, counts, confirmation, disconnect recovery procedure and viewer denial.
