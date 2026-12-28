@@ -27,6 +27,34 @@ The application reads the file as properties; it does not execute it as a shell 
 Provider choice, the actual model, number and public hostname remain operator decisions. No model is
 silently selected, and no account credits, phone numbers or subscriptions are purchased by this code.
 
+## Recommended Starting Configuration
+
+As of 28 December 2026, start with OpenAI's `gpt-6-luna` for this bounded intent-routing workload:
+
+```dotenv
+AI_PROVIDER=openai
+AI_MODEL=gpt-6-luna
+AI_API_KEY=
+CASELINE_AI_LIVE=false
+CASELINE_VOICE_ENABLED=false
+```
+
+Fill the API key privately; leave the live switches off until account access and usage funding are
+confirmed. The OpenAI adapter sends `reasoning.effort=none` for this exact model, while preserving
+strict structured output, `store=false`, the 600-token response limit and the 12-second timeout.
+Other model IDs retain their existing request parameters; check model compatibility before switching.
+Gemini remains supported as an alternative.
+
+This is a starting recommendation, not a measured quality or latency result. No real model request
+has been verified yet. Twilio handles speech through ConversationRelay; the text model selects a
+bounded intent, while CaseLine retrieves evidence, calculates counts and enforces confirmation.
+No model training is required. Twilio promo credit does not fund OpenAI API usage.
+
+OpenAI documents [Luna's structured output and reasoning support](https://developers.openai.com/api/docs/models/gpt-6-luna).
+Its [deprecation schedule](https://developers.openai.com/api/docs/deprecations) lists GPT-4.1 mini's
+shutdown for 14 January 2027, before this hackathon's deadline, so it is not the recommended setup.
+Confirm access using your own account and evaluate real requests before enabling telephone traffic.
+
 ## Account Preparation
 
 1. Sign in to the [Twilio Console](https://console.twilio.com/). Confirm the owning account and a

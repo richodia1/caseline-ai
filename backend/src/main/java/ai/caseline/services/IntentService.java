@@ -12,6 +12,7 @@ import java.net.http.HttpResponse;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Year;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Semaphore;
@@ -64,9 +65,14 @@ public class IntentService {
             if (ai.provider().equals("openai")) {
                 request = HttpRequest.newBuilder(URI.create("https://api.openai.com/v1/responses"))
                         .header("Authorization", "Bearer " + ai.apiKey());
-                payload = Map.of("model", ai.model(), "store", false, "max_output_tokens", 600,
+                var openAiPayload = new LinkedHashMap<String, Object>(Map.of("model", ai.model(), "store", false, "max_output_tokens", 600,
                         "instructions", instructions, "input", question,
-                        "text", Map.of("format", Map.of("type", "json_schema", "name", "case_query", "strict", true, "schema", schema)));
+                        "text", Map.of("format", Map.of("type", "json_schema", "name", "case_query", "strict", true, "schema", schema))));
+                // Keep Luna's short intent responses within the token budget without a reasoning step.
+                if (ai.model().equals("gpt-6-luna")) {
+                    openAiPayload.put("reasoning", Map.of("effort", "none"));
+                }
+                payload = openAiPayload;
             } else if (ai.provider().equals("gemini")) {
                 request = HttpRequest.newBuilder(URI.create("https://generativelanguage.googleapis.com/v1beta/models/" + ai.model() + ":generateContent"))
                         .header("x-goog-api-key", ai.apiKey());

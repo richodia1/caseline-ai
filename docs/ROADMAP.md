@@ -11,7 +11,7 @@ production-readiness scores. A pending credential or real-call check must not be
 | Step | Milestone | Target | Status |
 | --- | --- | --- | --- |
 | 1 | Java API foundation and repeatable tests | 10% | Implemented; foundation PR merged. |
-| 2 | Provider setup, secrets and connection checks | 20% | Preflight implemented; real credentials, provider choice, ConversationRelay access and deployment hostname not verified. |
+| 2 | Provider setup, secrets and connection checks | 20% | Preflight implemented; OpenAI / GPT-6 Luna selected locally with live AI disabled. Real provider access, credentials, ConversationRelay access and public hostname remain unverified. |
 | 3 | First real two-way telephone conversation | 35% | HTTP/WSS routes, access codes and AI adapters implemented; fixture-backed protocol tests pass. Actual provider call remains unverified. |
 | 4 | Case database, authentication and role-protected access | 45% | PostgreSQL migration and six fictional cases; session/CSRF and operator/viewer checks tested. Single workspace only. |
 | 5 | Evidence-grounded case lookup and explanation tools | 55% | Recorded evidence and source IDs implemented; no model-generated evidence or fraud verdicts. |

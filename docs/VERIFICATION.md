@@ -4,9 +4,12 @@
 
 | Check | Result |
 | --- | --- |
-| Java 21 Maven verification | 149 tests passed; no failures or skipped tests |
+| Java 21 Maven verification | 150 tests passed in the Docker build; no failures or skipped tests |
 | TypeScript/Vite production build | Passed |
-| Docker multi-stage build | Passed with the updated frontend, transcript migration and all 149 Java tests |
+| Docker multi-stage build | Passed with the updated frontend, transcript migration, Luna adapter settings and all 150 Java tests |
+| OpenAI Luna request contract | Fixture-backed test passed: explicit `reasoning.effort=none`, strict JSON schema, `store=false` and 600 output tokens; other OpenAI model IDs and Gemini do not receive the Luna-specific option |
+| Local provider selection | OpenAI / `gpt-6-luna` configured privately; container restarted, health UP and UI HTTP 200; `LOCAL_REHEARSAL` with voice disabled |
+| Local provider preflight | Account SID, provider and model formats accepted; exit 1 as expected for missing public URL, Twilio Auth Token/number and AI API key; no remote requests |
 | PostgreSQL 17 migration/seed | Passed; six cases and twelve evidence rows |
 | PostgreSQL backup/restore | Passed into a separate temporary database; case/evidence/audit counts matched; original database retained |
 | PostgreSQL V1-to-V2 migration | Tested on a restored copy, then applied locally; all 20 existing transcript messages preserved, plus six cases, twelve evidence rows and ten pre-test audit entries |
@@ -22,7 +25,7 @@
 | Container CLI | Current JAR mounted read-only into the existing Java 21 image passed with networking disabled; 17 local checks passed, provider checks not run |
 | Server Compose | Parsed configuration checked with fixtures: matching hostname forwarded, secure cookies enabled, PostgreSQL unpublished, API loopback-only |
 | Live Twilio call | NOT RUN: no configured live credentials/public hostname |
-| Real AI generation | NOT RUN: no configured live AI key/model |
+| Real AI generation | NOT RUN: model selected, but API key, model access and generation quota remain unverified |
 | Public HTTPS/WSS | NOT RUN: neither a local tunnel nor hosted endpoint has been configured |
 
 Browser screenshots are local in `.local/screenshots/`, excluded from Git. Browser automation used an
