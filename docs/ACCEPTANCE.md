@@ -12,6 +12,8 @@ Updated 28 December 2026. Configuration, automated fixtures and real calls are d
 - Check invalid AI responses fail closed, without a falsely labelled fallback.
 - Check signature validation, expired/reused codes, wrong-call rejection and bounded voice sessions.
 - Check simulated final voice prompts produce text replies and interruption suppresses stale output.
+- Check slow turns receive only one non-final waiting notice; fast turns receive none. Interruptions,
+  disconnects and send failures must suppress later output; closed calls must release their connection slot.
 - Run the opt-in local voice-protocol check with real Ollama, isolated data and fixture Twilio credentials:
   `CASELINE_TEST_OLLAMA_VOICE=true ./mvnw -pl backend -Dtest=OllamaVoiceLiveTest test`.
 - Check phone transcripts refresh, remain read-only in the console, and stop updating after switching sessions or signing out.
@@ -23,7 +25,7 @@ Updated 28 December 2026. Configuration, automated fixtures and real calls are d
 - [ ] Pass `--preflight --deployment`, then explicitly run the read-only provider checks.
 - [ ] Verify trusted public HTTPS/WSS using a local tunnel or hosted app; arrange reliable access through judging.
 - [ ] Complete a real telephone conversation with the configured AI provider.
-- [ ] Verify spoken evidence, counts, confirmation, disconnect recovery procedure and viewer denial.
+- [ ] Verify spoken evidence, counts, confirmation, waiting-message pacing, interruption, disconnect recovery procedure and viewer denial.
 - [ ] Restore a database backup into an isolated database.
 - [ ] Confirm the public repository includes the tested commit, licence and setup instructions.
 - [ ] Record a public YouTube video under three minutes, showing a real call near the start.

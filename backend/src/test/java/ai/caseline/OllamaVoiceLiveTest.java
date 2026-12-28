@@ -103,7 +103,8 @@ class OllamaVoiceLiveTest {
         long started=System.nanoTime();
         var answer=relay.turn(question,35);
         assertThat(answer).doesNotContain("AI service is unavailable", "could not complete that turn");
-        System.out.printf("LOCAL voice protocol: %s (%.2fs)%n",question,(System.nanoTime()-started)/1_000_000_000d);
+        System.out.printf("LOCAL voice protocol: %s (%.2fs, waiting notices=%d, first notice=%.2fs)%n",
+                question,(System.nanoTime()-started)/1_000_000_000d,relay.waitingNotices(),relay.waitingSeconds());
         return answer;
     }
 }

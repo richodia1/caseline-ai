@@ -18,7 +18,7 @@ production-readiness scores. A pending credential or real-call check must not be
 | 6 | Exact channel/date/outcome management questions | 65% | UTC calendar-year counts implemented; arbitrary date ranges deferred. |
 | 7 | Confirmed escalation and audit history | 75% | Confirmation, expiry, version checks and duplicate protection implemented. Free-form notes deferred outside this focused MVP. |
 | 8 | React operator console | 85% | Cases, assistant, review queue and audit; phone transcripts auto-refresh and are read-only in the console. |
-| 9 | Public access, security and end-to-end reliability | 95% | Local Docker/PostgreSQL running; tunnel guidance, HTTPS/WSS template and offline deployment preflight provided. Public access remains unverified. |
+| 9 | Public access, security and end-to-end reliability | 95% | Local Docker/PostgreSQL running; tunnel guidance, HTTPS/WSS template and offline deployment preflight provided. Slow-turn waiting notices, interruption/disconnect suppression and connection cleanup tested locally. Public access remains unverified. |
 | 10 | Judge access, public demo video and submission package | 100% | Rehearsal and acceptance checklist prepared. Live demo access, video and submission remain outstanding. |
 
 Current estimate: approximately 70%. Later local-code steps were implemented while provider setup
@@ -43,7 +43,8 @@ This milestone alone is not an eligible working voice-agent submission.
 - Select an installed local LLM or a cloud provider and budget; keep credentials in local/server secret storage only.
 - Implement signature-validated Twilio webhooks and the secure WebSocket conversation endpoint.
 - Return bounded spoken responses, handle interruptions and fail clearly on timeouts.
-  Provider-token streaming is deferred; this MVP sends a complete database-backed response per turn.
+  Slow turns receive one interruptible waiting notice after about two seconds, followed by the complete
+  database-backed response. Provider-token streaming is deferred.
 - Disclose that the caller is speaking with an AI assistant.
 
 Acceptance: a real telephone call holds a two-way conversation with the deployed service.

@@ -108,6 +108,9 @@ and Java SDK [signature validation](https://www.twilio.com/docs/usage/security).
    check its response time. The tested Intel Mac's first protocol turn took about 18 seconds;
    subsequent model turns took roughly 3-6 seconds. This is not a measured real-call latency and
    is not a guarantee on other hardware. Keep Ollama running and evaluate spoken pacing before recording.
+   A slow turn sends one interruptible waiting notice on the first scheduler tick after two seconds
+   (normally within another half second), followed by the full answer when ready. This is not provider
+   token streaming and does not reduce inference time. Verify the notice and interruption on a real call.
 2. Call the displayed Twilio number; enter eight digits on the telephone keypad.
 3. Ask for the latest case and why it was flagged; compare spoken source IDs to recorded evidence.
 4. Ask for confirmed ATM fraud cases in the year shown in the records; verify the exact database count.

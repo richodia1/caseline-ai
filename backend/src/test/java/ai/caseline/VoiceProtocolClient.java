@@ -88,6 +88,10 @@ final class VoiceProtocolClient implements AutoCloseable {
         private WebSocket socket;
         private final LinkedBlockingQueue<String> received = new LinkedBlockingQueue<>();
         private final StringBuilder parts = new StringBuilder();
+        private int waitingNotices;
+        private double waitingSeconds;
+        int waitingNotices() { return waitingNotices; }
+        double waitingSeconds() { return waitingSeconds; }
         @Override public void onOpen(WebSocket ws) { ws.request(1); }
         @Override public CompletionStage<?> onText(WebSocket ws, CharSequence text, boolean last) {
             parts.append(text);
@@ -96,15 +100,22 @@ final class VoiceProtocolClient implements AutoCloseable {
             return null;
         }
         String turn(String question, int timeoutSeconds) throws Exception {
+            waitingNotices = 0; waitingSeconds = 0;
+            long started = System.nanoTime();
+            long deadline = started + TimeUnit.SECONDS.toNanos(timeoutSeconds);
             socket.sendText(json.writeValueAsString(Map.of("type", "prompt", "voicePrompt", question, "last", true)), true)
                     .get(5, TimeUnit.SECONDS);
-            var message = received.poll(timeoutSeconds, TimeUnit.SECONDS);
-            assertThat(message).as("Expected a voice protocol reply").isNotNull();
-            var reply = json.readTree(message);
-            assertThat(reply.path("type").asString()).isEqualTo("text");
-            assertThat(reply.path("last").asBoolean()).isTrue();
-            assertThat(reply.path("interruptible").asBoolean()).isTrue();
-            return reply.path("token").asString();
+            while (true) {
+                var message = received.poll(Math.max(0, deadline - System.nanoTime()), TimeUnit.NANOSECONDS);
+                assertThat(message).as("Expected a voice protocol reply").isNotNull();
+                var reply = json.readTree(message);
+                assertThat(reply.path("type").asString()).isEqualTo("text");
+                assertThat(reply.path("interruptible").asBoolean()).isTrue();
+                if (reply.path("last").asBoolean()) return reply.path("token").asString();
+                assertThat(waitingNotices++).as("At most one waiting notice per turn").isZero();
+                assertThat(reply.path("token").asString()).isEqualTo("One moment while I check that request. ");
+                waitingSeconds = (System.nanoTime() - started) / 1_000_000_000d;
+            }
         }
         @Override public void close() {
             try { socket.sendClose(WebSocket.NORMAL_CLOSURE, "test complete").get(5, TimeUnit.SECONDS); }

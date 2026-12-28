@@ -167,7 +167,7 @@ does not infer the original order of old messages whose timestamps were identica
 - Conversation text expires after seven days (hourly cleanup). Audit records persist; no automatic audit deletion.
 - No application audio recording. Questions reach the selected model server; local Ollama keeps intent inference on that host. Twilio still processes call audio/text when voice is enabled.
 - Administrators can access the database; this is not a tamper-proof ledger.
-- Complete database-backed answers are sent as text turns. Provider-token streaming and call reconnect recovery are not implemented.
+- A slow voice turn gets one interruptible waiting notice after about two seconds, then its complete database-backed answer. The notice is transport-only and is not saved as case evidence or a transcript answer. Provider-token streaming and call reconnect recovery are not implemented.
 - In-memory access tickets/rate counters require one API replica. Persistent case data lives in the database.
 
 ## Verification
