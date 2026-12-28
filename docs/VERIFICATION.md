@@ -1,15 +1,17 @@
 # Verification Record
 
-28 December 2026. These checks used fictional data and fixture provider responses.
+28 December 2026. Checks use fictional data. Provider protocol tests use fixtures except for the
+explicit local Ollama inference checks below; no real Twilio call has been verified.
 
 | Check | Result |
 | --- | --- |
-| Java 21 Maven verification | 150 tests passed in the Docker build; no failures or skipped tests |
+| Java 21 Maven verification | 181 tests passed in the Docker build; no failures. One opt-in local-model test is skipped in ordinary builds and was run separately against Ollama |
 | TypeScript/Vite production build | Passed |
-| Docker multi-stage build | Passed with the updated frontend, transcript migration, Luna adapter settings and all 150 Java tests |
+| Docker multi-stage build | Passed with the frontend, transcript migration and Ollama/OpenAI/Gemini adapters; 181 automated tests passed |
 | OpenAI Luna request contract | Fixture-backed test passed: explicit `reasoning.effort=none`, strict JSON schema, `store=false` and 600 output tokens; other OpenAI model IDs and Gemini do not receive the Luna-specific option |
-| Local provider selection | OpenAI / `gpt-6-luna` configured privately; container restarted, health UP and UI HTTP 200; `LOCAL_REHEARSAL` with voice disabled |
-| Local provider preflight | Account SID, provider and model formats accepted; exit 1 as expected for missing public URL, Twilio Auth Token/number and AI API key; no remote requests |
+| Local provider selection | Ollama / `qwen3:4b-instruct-2507-q4_K_M`; existing Mac runtime and model store reused, no model download and no paid API requests |
+| Ollama request contract | Fixture tests cover local origins, no API-key headers, schema validation, response limits, incomplete responses and no cloud fallback; metadata checks reject absent/cloud model fixtures |
+| Local provider preflight | Account SID and Ollama settings accepted without an API key. Exit 1 as expected for missing public URL, Twilio Auth Token and voice number; no provider requests |
 | PostgreSQL 17 migration/seed | Passed; six cases and twelve evidence rows |
 | PostgreSQL backup/restore | Passed into a separate temporary database; case/evidence/audit counts matched; original database retained |
 | PostgreSQL V1-to-V2 migration | Tested on a restored copy, then applied locally; all 20 existing transcript messages preserved, plus six cases, twelve evidence rows and ten pre-test audit entries |
@@ -25,7 +27,9 @@
 | Container CLI | Current JAR mounted read-only into the existing Java 21 image passed with networking disabled; 17 local checks passed, provider checks not run |
 | Server Compose | Parsed configuration checked with fixtures: matching hostname forwarded, secure cookies enabled, PostgreSQL unpublished, API loopback-only |
 | Live Twilio call | NOT RUN: no configured live credentials/public hostname |
-| Real AI generation | NOT RUN: model selected, but API key, model access and generation quota remain unverified |
+| Real AI generation | Five fictional intent checks passed through the actual adapter and native Ollama 0.40.19: latest, follow-up evidence, ATM/year counts, escalation proposal and unsupported requests. Final run took 4.24-5.85 seconds per request on this Mac; not a general quality/latency benchmark |
+| Running Docker app with local AI | Health UP; `LIVE_AI`, voice disabled. Authenticated API checks passed for latest/evidence source IDs, database-matched ATM count, escalation proposal/cancellation, unsupported request and logout. All case statuses/versions unchanged. First inference took 13.39s; subsequent inference requests took 2.52-4.12s |
+| Local-AI browser regression | Desktop 1440px and mobile 390px passed login, evidence, real AI latest/count questions, audit and logout, with no horizontal overflow; screenshots inspected |
 | Public HTTPS/WSS | NOT RUN: neither a local tunnel nor hosted endpoint has been configured |
 
 Browser screenshots are local in `.local/screenshots/`, excluded from Git. Browser automation used an
@@ -41,3 +45,8 @@ it does not establish snapshot consistency across separate live reads during con
 The local browser test escalated fictional case CL-1006 and left its audit history intact.
 CL-1005 remains open for another rehearsal. No real transaction or external notification was sent.
 Do not interpret these checks as live-service verification or production certification.
+
+The first Ollama evaluation misrouted an evidence follow-up and later returned an invalid case ID
+for an unsupported request. The prompt and local output schema were tightened, and the five checks
+then passed. Unknown model/hardware combinations still require evaluation. The opt-in five-question test
+does not prove a real voice call, multi-user capacity or arbitrary question accuracy.

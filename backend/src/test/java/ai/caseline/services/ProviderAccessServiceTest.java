@@ -121,6 +121,31 @@ class ProviderAccessServiceTest {
     }
 
     @Test
+    void ollamaMetadataRequestReadsInstalledModelsWithoutCredentialsOrGeneration() {
+        validTwilioResponses();
+        responses.add(response(200, "{\"models\":[{\"name\":\"llama3.2:3b\",\"size\":2000000000}]}"));
+        var valid = properties("openai");
+        var ai = new IntegrationProperties.Ai("ollama", "llama3.2:3b", "ignored-fixture-key", null);
+        var result = service.check(new IntegrationProperties(valid.publicBaseUrl(), valid.twilio(), ai));
+        assertThat(result).allMatch(check -> check.status() == PreflightStatus.PASSED);
+        var request = requests.getLast();
+        assertThat(request.uri().toString()).isEqualTo("http://127.0.0.1:11434/api/tags");
+        assertThat(request.method()).isEqualTo("GET");
+        assertThat(request.headers().firstValue("Authorization")).isEmpty();
+        assertThat(request.headers().firstValue("x-goog-api-key")).isEmpty();
+        assertThat(request.bodyPublisher()).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{\"models\":[]}", "{\"models\":[{\"name\":\"another-model\",\"size\":1234}]}",
+            "{\"models\":[{\"name\":\"demo-model\",\"size\":0}]}",
+            "{\"models\":[{\"name\":\"demo-model\",\"size\":1234,\"remote_host\":\"https://ollama.com\"}]}"})
+    void ollamaRequiresAnInstalledLocalModel(String body) {
+        validTwilioResponses(); responses.add(response(200, body));
+        assertThat(service.check(properties("ollama")).getLast().status()).isEqualTo(PreflightStatus.FAILED);
+    }
+
+    @Test
     void rejectsGeminiModelsWithoutTextGeneration() {
         validTwilioResponses();
         responses.add(response(200, "{\"name\":\"models/demo-model\",\"supportedGenerationMethods\":[\"embedContent\"]}"));
@@ -162,7 +187,7 @@ class ProviderAccessServiceTest {
     private static IntegrationProperties properties(String provider) {
         return new IntegrationProperties("https://voice.caseline-demo.org",
                 new IntegrationProperties.Twilio("AC" + "0".repeat(32), "1".repeat(32), "+15005550006"),
-                new IntegrationProperties.Ai(provider, "demo-model", "fixture-key-not-real"));
+                new IntegrationProperties.Ai(provider, "demo-model", "fixture-key-not-real", null));
     }
 
     @SuppressWarnings("unchecked")

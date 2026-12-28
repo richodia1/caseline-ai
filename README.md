@@ -4,7 +4,7 @@ A voice-first investigation workspace: retrieve a case, explain its recorded evi
 yearly counts, and explicitly confirm an escalation to the Fraud Operations review queue.
 
 **Hackathon MVP in development.** Includes a local rehearsal, authenticated React console, PostgreSQL
-persistence, Twilio ConversationRelay endpoints, and OpenAI/Gemini intent adapters. A real provider-backed
+persistence, Twilio ConversationRelay endpoints, and Ollama/OpenAI/Gemini intent adapters. A real provider-backed
 call and public server deployment still require verification. Local rehearsal is **not** a Twilio call
 and does **not** use an AI model. This is not a production fraud platform.
 
@@ -64,7 +64,7 @@ financial dataset, real customer information, credentials or recordings are incl
 Investigator -> signed-in console -> one-time telephone access code
 Telephone -> Twilio Voice + DTMF access gate -> ConversationRelay (speech/text conversion)
           -> signed WSS -> Java conversation service
-          -> OpenAI Responses OR Gemini generateContent (structured intent)
+          -> local Ollama OR OpenAI Responses OR Gemini generateContent (structured intent)
           -> allowlisted case/count/propose operation -> database-backed answer
           -> ConversationRelay -> spoken reply
 Explicit confirmation -> version-checked database update + audit -> operator console
@@ -76,8 +76,18 @@ explanations are assembled from stored evidence and source IDs. AI provides natu
 Twilio provides telephone and speech services. No training, embeddings or RAG pipeline is claimed.
 
 `CASELINE_AI_LIVE=false` uses a limited deterministic rehearsal parser. With `true`, provider failures
-are reported as unavailable; the app never silently labels rehearsal as live AI. Both adapters have
-fixture tests. Actual model availability and inference remain live deployment checks.
+are reported as unavailable; the app never silently labels rehearsal as live AI or switches to a paid
+provider. All three adapters have fixture tests. `LIVE_AI` includes local Ollama inference and is not
+proof of a working telephone call. Actual model availability and latency must be checked on each host.
+
+### Local AI Without a Paid Model API
+
+Reuse an existing Ollama installation and model store. The local setup uses
+`qwen3:4b-instruct-2507-q4_K_M`; no training or API key is required. Set `AI_PROVIDER=ollama`,
+`AI_MODEL=qwen3:4b-instruct-2507-q4_K_M` and `CASELINE_AI_LIVE=true` in your private `.env`
+after testing the installed model. Keep `CASELINE_VOICE_ENABLED=false` until Twilio setup is complete.
+See [Ollama setup and the opt-in model test](docs/PROVIDER_SETUP.md#local-ollama-no-paid-model-api).
+Local inference uses your hardware; Twilio telephony/speech and hosting remain separate costs.
 
 ## Configuration
 
@@ -91,7 +101,8 @@ Keep secrets in a local/server .env or secret manager, never Git, screenshots or
 | CASELINE_VOICE_ENABLED | Signed Twilio endpoints and access codes |
 | CASELINE_PUBLIC_BASE_URL | Exact public HTTPS origin for signature verification |
 | TWILIO_ACCOUNT_SID / TWILIO_AUTH_TOKEN / TWILIO_PHONE_NUMBER | Account owning the voice number |
-| AI_PROVIDER / AI_MODEL / AI_API_KEY | openai or gemini, structured-output-capable model and key |
+| AI_PROVIDER / AI_MODEL / AI_API_KEY | ollama, openai or gemini; model ID; key needed only for cloud providers |
+| OLLAMA_BASE_URL | Local/private Ollama origin; blank uses JAR loopback or Docker Desktop host |
 | CASELINE_OPERATOR_PASSWORD / CASELINE_VIEWER_PASSWORD | Distinct passwords, 16+ characters on HTTPS |
 | DATABASE_URL / DATABASE_USER / DATABASE_PASSWORD | JDBC settings; Compose supplies URL/user |
 | SESSION_COOKIE_SECURE | true behind HTTPS, mandatory for live voice |
@@ -150,11 +161,11 @@ does not infer the original order of old messages whose timestamps were identica
 - Cookie sessions, CSRF protection, password hashing, login/request limits and no credential endpoint.
 - Twilio SDK signature validation and call-bound single-use tickets; caller ID is not authentication.
 - Five-minute access codes, 90-second tickets, eight-minute phone sessions, 40 turns per conversation.
-- Four concurrent calls/AI requests; 12-second AI request timeout.
+- Four concurrent calls; four cloud AI requests (12-second timeout) or one local Ollama request (30-second timeout). Busy requests fail rather than queue indefinitely.
 - Evidence lookup, UTC calendar-year counts and confirmed escalation only. No payment/account changes.
 - Confirmed means an analyst-recorded outcome. Flagged means open or escalated. Counts use observation dates.
 - Conversation text expires after seven days (hourly cleanup). Audit records persist; no automatic audit deletion.
-- No application audio recording. Twilio/provider data policies apply; questions reach the selected AI provider.
+- No application audio recording. Questions reach the selected model server; local Ollama keeps intent inference on that host. Twilio still processes call audio/text when voice is enabled.
 - Administrators can access the database; this is not a tamper-proof ledger.
 - Complete database-backed answers are sent as text turns. Provider-token streaming and call reconnect recovery are not implemented.
 - In-memory access tickets/rate counters require one API replica. Persistent case data lives in the database.

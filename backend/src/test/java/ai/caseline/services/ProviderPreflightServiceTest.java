@@ -109,7 +109,7 @@ class ProviderPreflightServiceTest {
     @ValueSource(strings = {"", "anthropic", "OPENAI", "https://attacker.invalid"})
     void rejectsUnselectedOrUnsupportedProviders(String provider) {
         var valid = validProperties();
-        var ai = new IntegrationProperties.Ai(provider, "demo-model", "fixture-key-not-real");
+        var ai = new IntegrationProperties.Ai(provider, "demo-model", "fixture-key-not-real", null);
         assertThat(new ProviderPreflightService(new IntegrationProperties(valid.publicBaseUrl(), valid.twilio(), ai), access)
                 .check(true).configurationValid()).isFalse();
         verifyNoInteractions(access);
@@ -119,7 +119,7 @@ class ProviderPreflightServiceTest {
     @ValueSource(strings = {"", "models/demo-model", "../models", "https://attacker.invalid", "model?key=value"})
     void rejectsModelIdsThatCouldAlterTheRequestPath(String model) {
         var valid = validProperties();
-        var ai = new IntegrationProperties.Ai("openai", model, "fixture-key-not-real");
+        var ai = new IntegrationProperties.Ai("openai", model, "fixture-key-not-real", null);
         assertThat(new ProviderPreflightService(new IntegrationProperties(valid.publicBaseUrl(), valid.twilio(), ai), access)
                 .check(true).configurationValid()).isFalse();
         verifyNoInteractions(access);
@@ -129,7 +129,38 @@ class ProviderPreflightServiceTest {
     @ValueSource(strings = {"", "short", "'fixture-key'", "\"fixture-key\"", "key with spaces", "key\r\nheader"})
     void rejectsMalformedApiKeysWithoutSendingThem(String apiKey) {
         var valid = validProperties();
-        var ai = new IntegrationProperties.Ai("gemini", "demo-model", apiKey);
+        var ai = new IntegrationProperties.Ai("gemini", "demo-model", apiKey, null);
+        assertThat(new ProviderPreflightService(new IntegrationProperties(valid.publicBaseUrl(), valid.twilio(), ai), access)
+                .check(true).configurationValid()).isFalse();
+        verifyNoInteractions(access);
+    }
+
+    @Test
+    void localOllamaDoesNotRequireAPaidProviderKey() {
+        var valid = validProperties();
+        var ai = new IntegrationProperties.Ai("ollama", "llama3.2:3b", "", "http://host.docker.internal:11434");
+        var report = new ProviderPreflightService(new IntegrationProperties(valid.publicBaseUrl(), valid.twilio(), ai), access)
+                .check(false);
+        assertThat(report.configurationValid()).isTrue();
+        assertThat(report.checks()).noneMatch(check -> check.name().equals("AI_API_KEY"));
+        assertThat(report.providerAccessVerified()).isFalse();
+        verifyNoInteractions(access);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"http://attacker.invalid:11434", "http://127.0.0.1:11434/api"})
+    void ollamaPreflightRejectsNonlocalOrPathBasedEndpoints(String origin) {
+        var valid = validProperties();
+        var ai = new IntegrationProperties.Ai("ollama", "llama3.2:3b", "", origin);
+        assertThat(new ProviderPreflightService(new IntegrationProperties(valid.publicBaseUrl(), valid.twilio(), ai), access)
+                .check(true).configurationValid()).isFalse();
+        verifyNoInteractions(access);
+    }
+
+    @Test
+    void ollamaCloudModelIsNotAcceptedForLocalOnlyConfiguration() {
+        var valid = validProperties();
+        var ai = new IntegrationProperties.Ai("ollama", "model:cloud", "", null);
         assertThat(new ProviderPreflightService(new IntegrationProperties(valid.publicBaseUrl(), valid.twilio(), ai), access)
                 .check(true).configurationValid()).isFalse();
         verifyNoInteractions(access);
@@ -169,6 +200,6 @@ class ProviderPreflightServiceTest {
     private static IntegrationProperties validProperties() {
         return new IntegrationProperties("https://voice.caseline-demo.org",
                 new IntegrationProperties.Twilio("AC" + "0".repeat(32), "1".repeat(32), "+15005550006"),
-                new IntegrationProperties.Ai("openai", "demo-model", "fixture-key-not-real"));
+                new IntegrationProperties.Ai("openai", "demo-model", "fixture-key-not-real", null));
     }
 }

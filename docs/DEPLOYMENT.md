@@ -1,7 +1,8 @@
 # Public Access and First Real Call
 
 Use fictional records only. This is a single-instance hackathon demo, not a production banking system.
-Real calls and model requests can incur provider charges.
+Real calls and cloud model requests can incur provider charges. Local Ollama uses your own hardware
+without paid model API tokens; Twilio and hosting costs still apply.
 
 A dedicated server is optional. The hackathon requires a working agent and judge testing access,
 not a particular hosting provider. See the [official rules](https://twilio.devpost.com/rules).
@@ -41,7 +42,10 @@ availability; choose a reliable access arrangement before submission.
    Set distinct generated operator/viewer/database passwords of 16+ characters. Operator/viewer
    passwords must fit within 72 UTF-8 bytes. Random hex values avoid Compose/property-file escaping.
 4. Set `SESSION_COOKIE_SECURE=true`. Keep `CASELINE_DEMO=true` for fictional hackathon data.
-5. Configure `AI_PROVIDER`, a structured-output-capable `AI_MODEL` and `AI_API_KEY`.
+5. Configure `AI_PROVIDER` and a structured-output-capable `AI_MODEL`. Set `AI_API_KEY` for cloud
+   providers only. For Ollama, provision a private runtime/model store on the deployment host and
+   configure `OLLAMA_BASE_URL` as described in [provider setup](PROVIDER_SETUP.md#local-ollama-no-paid-model-api).
+   The Ollama process on your Mac is not automatically accessible to a remote server.
    Enable `CASELINE_AI_LIVE=true` when ready to make real requests.
 6. Configure the Twilio account SID, Auth Token and voice number. Confirm ConversationRelay access
    and onboarding in that account before enabling `CASELINE_VOICE_ENABLED=true`.

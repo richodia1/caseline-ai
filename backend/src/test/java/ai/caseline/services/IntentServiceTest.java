@@ -32,7 +32,7 @@ class IntentServiceTest {
         return service(provider,"fixture-model",live);
     }
     IntentService service(String provider, String model, boolean live) {
-        return new IntentService(client,new IntegrationProperties(null,null,new IntegrationProperties.Ai(provider,model,"fixture-key-not-real")),clock,live);
+        return new IntentService(client,new IntegrationProperties(null,null,new IntegrationProperties.Ai(provider,model,"fixture-key-not-real",null)),clock,live);
     }
     JsonNode requestBody(HttpRequest request) throws Exception {
         var body=HttpResponse.BodySubscribers.ofString(StandardCharsets.UTF_8);
@@ -81,6 +81,58 @@ class IntentServiceTest {
         assertThat(capture.getValue().uri().toString()).isEqualTo("https://generativelanguage.googleapis.com/v1beta/models/fixture-model:generateContent");
         assertThat(capture.getValue().headers().firstValue("x-goog-api-key")).contains("fixture-key-not-real");
         assertThat(requestBody(capture.getValue()).has("reasoning")).isFalse();
+    }
+    IntentService ollama(String key, String origin) {
+        return new IntentService(client,new IntegrationProperties(null,null,
+                new IntegrationProperties.Ai("ollama","llama3.2:3b",key,origin)),clock,true);
+    }
+    String ollamaResponse(String content) {
+        return json.writeValueAsString(Map.of("done",true,"done_reason","stop",
+                "message",Map.of("role","assistant","content",content)));
+    }
+    @ParameterizedTest @ValueSource(strings={"","fixture-key-must-not-be-sent"})
+    void ollamaUsesLocalSchemaConstrainedInferenceWithoutAnyCredentials(String key) throws Exception {
+        response(200,ollamaResponse(intent()));
+        assertThat(ollama(key,"http://host.docker.internal:11434").interpret("ATM fraud count",null).outcome())
+                .isEqualTo(QueryIntent.Outcome.CONFIRMED);
+        var capture=ArgumentCaptor.forClass(HttpRequest.class); verify(client).send(capture.capture(),any());
+        var request=capture.getValue(); var body=requestBody(request);
+        assertThat(request.uri().toString()).isEqualTo("http://host.docker.internal:11434/api/chat");
+        assertThat(request.timeout()).hasValue(java.time.Duration.ofSeconds(30));
+        assertThat(request.headers().firstValue("Authorization")).isEmpty();
+        assertThat(request.headers().firstValue("x-goog-api-key")).isEmpty();
+        assertThat(body.toString()).doesNotContain("fixture-key-must-not-be-sent");
+        assertThat(body.path("stream").asBoolean()).isFalse();
+        assertThat(body.path("format").path("required").size()).isEqualTo(5);
+        assertThat(body.path("format").path("properties").path("caseId").path("pattern").asString())
+                .isEqualTo("^(CL-[0-9]{4,8})?$");
+        assertThat(body.path("format").path("properties").path("year").path("minimum").asInt()).isEqualTo(2000);
+        assertThat(body.path("options").path("num_predict").asInt()).isEqualTo(160);
+        assertThat(body.path("messages").path(1).path("content").asString()).isEqualTo("ATM fraud count");
+    }
+    @Test void ollamaRejectsRemoteOriginBeforeSendingAnything() {
+        assertThatThrownBy(() -> ollama("","https://attacker.invalid").interpret("question",null))
+                .hasMessage("AI request unavailable");
+        verifyNoInteractions(client);
+    }
+    @ParameterizedTest @ValueSource(strings={"{\"done\":false}","{\"done\":true,\"done_reason\":\"length\"}",
+            "{\"done\":true,\"done_reason\":\"stop\",\"message\":{\"role\":\"user\",\"content\":\"{}\"}}"})
+    void ollamaRefusesIncompleteOrNonAssistantResponses(String body) throws Exception {
+        response(200,body);
+        assertThatThrownBy(() -> ollama("",null).interpret("question",null)).hasMessage("AI request unavailable");
+    }
+    @ParameterizedTest @ValueSource(strings={"{\"kind\":\"STATS\",\"channel\":\"ATM\",\"year\":2026,\"outcome\":\"CONFIRMED\"}",
+            "{\"kind\":\"STATS\",\"caseId\":\"\",\"channel\":\"ATM\",\"year\":\"2026\",\"outcome\":\"CONFIRMED\"}",
+            "{\"kind\":\"STATS\",\"caseId\":\"\",\"channel\":\"ATM\",\"year\":2026,\"outcome\":\"CONFIRMED\",\"sql\":\"DELETE\"}"})
+    void localOutputMustStillMatchTheExactIntentContract(String content) throws Exception {
+        response(200,ollamaResponse(content));
+        assertThatThrownBy(() -> ollama("",null).interpret("question",null)).hasMessage("AI request unavailable");
+    }
+    @Test void ollamaFailureDoesNotFallBackToACloudProvider() throws Exception {
+        response(503,"private-provider-error");
+        assertThatThrownBy(() -> ollama("",null).interpret("question",null)).hasMessage("AI request unavailable");
+        var capture=ArgumentCaptor.forClass(HttpRequest.class); verify(client,times(1)).send(capture.capture(),any());
+        assertThat(capture.getValue().uri().getHost()).isEqualTo("127.0.0.1");
     }
     @ParameterizedTest @ValueSource(strings={"{}","not-json","{\"status\":\"incomplete\"}","{\"status\":\"completed\",\"output\":[]}"})
     void malformedIncompleteOrRefusedOutputFailsClosed(String body) throws Exception {

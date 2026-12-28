@@ -34,13 +34,21 @@ public class ProviderPreflightService {
                 "Set the account's Auth Token from the Twilio Console, not an API key SID or test credential.");
         add(checks, "TWILIO_PHONE_NUMBER", properties.twilio().phoneNumber().matches("\\+[1-9][0-9]{7,14}"),
                 "Set the Twilio number in international E.164 format, including the plus sign.");
-        add(checks, "AI_PROVIDER", List.of("openai", "gemini").contains(properties.ai().provider()),
-                "Set AI_PROVIDER to openai or gemini.");
+        boolean local = "ollama".equals(properties.ai().provider());
+        add(checks, "AI_PROVIDER", List.of("openai", "gemini", "ollama").contains(properties.ai().provider()),
+                "Set AI_PROVIDER to openai, gemini or ollama.");
         add(checks, "AI_MODEL", properties.ai().model().matches("[A-Za-z0-9][A-Za-z0-9._:-]{0,127}"),
                 "Set an available text model ID for your provider, without a URL or models/ prefix.");
-        add(checks, "AI_API_KEY", properties.ai().apiKey().matches("[\\x21-\\x7E]{8,512}")
+        if (local) {
+            add(checks, "OLLAMA_BASE_URL", properties.ai().validOllamaOrigin(),
+                    "Use http://127.0.0.1:11434, http://localhost:11434, http://host.docker.internal:11434 or http://ollama:11434.");
+            add(checks, "ollama_local_model", !properties.ai().model().endsWith("cloud"),
+                    "Use an installed local model, not a cloud model.");
+        } else {
+            add(checks, "AI_API_KEY", properties.ai().apiKey().matches("[\\x21-\\x7E]{8,512}")
                         && !properties.ai().apiKey().contains("\"") && !properties.ai().apiKey().contains("'"),
                 "Set the provider API key without quotes, whitespace or line breaks.");
+        }
         boolean valid = checks.stream().allMatch(check -> check.status() == PreflightStatus.PASSED);
         boolean verified = false;
         if (valid && remoteChecksRequested) {

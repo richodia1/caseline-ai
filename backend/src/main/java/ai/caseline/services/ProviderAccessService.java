@@ -47,11 +47,14 @@ public class ProviderAccessService {
                 "Configured number was not found with voice capability on this account.");
 
         var ai = properties.ai();
-        var modelRequest = "openai".equals(ai.provider())
-                ? request("https://api.openai.com/v1/models/" + encode(ai.model()))
-                        .header("Authorization", "Bearer " + ai.apiKey()).build()
-                : request("https://generativelanguage.googleapis.com/v1beta/models/" + encode(ai.model()))
-                        .header("x-goog-api-key", ai.apiKey()).build();
+        var modelRequest = switch (ai.provider()) {
+            case "openai" -> request("https://api.openai.com/v1/models/" + encode(ai.model()))
+                    .header("Authorization", "Bearer " + ai.apiKey()).build();
+            case "gemini" -> request("https://generativelanguage.googleapis.com/v1beta/models/" + encode(ai.model()))
+                    .header("x-goog-api-key", ai.apiKey()).build();
+            case "ollama" -> request(ai.ollamaOrigin().resolve("/api/tags").toString()).build();
+            default -> throw new IllegalArgumentException("Unsupported AI provider");
+        };
         var model = verify("ai_model_access", modelRequest,
                 json -> modelMatches(json, ai),
                 "Model metadata is accessible; generation, tool calling and quota are not verified.",
@@ -99,6 +102,17 @@ public class ProviderAccessService {
     }
 
     private static boolean modelMatches(JsonNode json, IntegrationProperties.Ai ai) {
+        if ("ollama".equals(ai.provider())) {
+            var models = json.path("models");
+            if (!models.isArray()) return false;
+            for (var model : models) {
+                if (ai.model().equals(model.path("name").asString())
+                        && model.path("size").asLong() > 0
+                        && model.path("remote_host").asString().isEmpty()
+                        && model.path("remote_model").asString().isEmpty()) return true;
+            }
+            return false;
+        }
         if ("openai".equals(ai.provider())) {
             return ai.model().equals(json.path("id").asString())
                     && "model".equals(json.path("object").asString());

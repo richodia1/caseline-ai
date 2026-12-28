@@ -23,7 +23,7 @@ import static org.mockito.Mockito.when;
 class DeploymentPreflightServiceTest {
     private final IntegrationProperties integrations = new IntegrationProperties("https://voice.caseline-demo.org",
             new IntegrationProperties.Twilio("AC" + "0".repeat(32), "1".repeat(32), "+15005550006"),
-            new IntegrationProperties.Ai("openai", "demo-model", "fixture-key-not-real"));
+            new IntegrationProperties.Ai("openai", "demo-model", "fixture-key-not-real", null));
     private final ProviderAccessService access = mock(ProviderAccessService.class);
 
     @Test

@@ -20,35 +20,75 @@ The application reads the file as properties; it does not execute it as a shell 
 | `TWILIO_ACCOUNT_SID` | Account SID for the account or subaccount that owns the telephone number. |
 | `TWILIO_AUTH_TOKEN` | That account's Auth Token. Keep it secret; do not use test credentials or an API key SID here. |
 | `TWILIO_PHONE_NUMBER` | An existing voice-capable Twilio number in E.164 format. |
-| `AI_PROVIDER` | `openai` or `gemini`; selects metadata checks and, when explicitly enabled, live intent inference. |
+| `AI_PROVIDER` | `ollama`, `openai` or `gemini`; selects metadata checks and, when explicitly enabled, live intent inference. |
 | `AI_MODEL` | A text model ID available to your provider account, without a URL or `models/` prefix. |
-| `AI_API_KEY` | A project API key for the selected provider. Keep it secret. |
+| `AI_API_KEY` | A project API key for a cloud provider. Not needed or sent for Ollama. |
+| `OLLAMA_BASE_URL` | Blank defaults to `http://127.0.0.1:11434` for Java and `http://host.docker.internal:11434` for Docker Desktop. |
 
 Provider choice, the actual model, number and public hostname remain operator decisions. No model is
 silently selected, and no account credits, phone numbers or subscriptions are purchased by this code.
 
-## Recommended Starting Configuration
+## Local Ollama: No Paid Model API
 
-As of 28 December 2026, start with OpenAI's `gpt-6-luna` for this bounded intent-routing workload:
+Reuse an installed Ollama runtime and model store before downloading anything. CaseLine does not
+install Ollama, pull a model or start its server automatically. The local test model is
+[`qwen3:4b-instruct-2507-q4_K_M`](https://ollama.com/library/qwen3:4b-instruct-2507-q4_K_M).
+It is a pretrained Qwen model running through Ollama; Ollama is the runtime, not a model named Llama.
 
 ```dotenv
-AI_PROVIDER=openai
-AI_MODEL=gpt-6-luna
+AI_PROVIDER=ollama
+AI_MODEL=qwen3:4b-instruct-2507-q4_K_M
 AI_API_KEY=
+OLLAMA_BASE_URL=
 CASELINE_AI_LIVE=false
 CASELINE_VOICE_ENABLED=false
 ```
 
-Fill the API key privately; leave the live switches off until account access and usage funding are
-confirmed. The OpenAI adapter sends `reasoning.effort=none` for this exact model, while preserving
-strict structured output, `store=false`, the 600-token response limit and the 12-second timeout.
-Other model IDs retain their existing request parameters; check model compatibility before switching.
-Gemini remains supported as an alternative.
+Start your existing Ollama with cloud access disabled. If it is already running, retain the model
+store it uses; do not start a second daemon on the same port. For a normal PATH installation:
 
-This is a starting recommendation, not a measured quality or latency result. No real model request
-has been verified yet. Twilio handles speech through ConversationRelay; the text model selects a
-bounded intent, while CaseLine retrieves evidence, calculates counts and enforces confirmation.
-No model training is required. Twilio promo credit does not fund OpenAI API usage.
+```bash
+OLLAMA_HOST=127.0.0.1:11434 OLLAMA_NO_CLOUD=1 OLLAMA_NUM_PARALLEL=1 OLLAMA_MAX_LOADED_MODELS=1 ollama serve
+```
+
+For a bundled installation, use the full executable path and set `OLLAMA_MODELS` to its existing
+model directory. Verify `curl http://127.0.0.1:11434/api/tags` lists the exact configured model tag.
+An API reachable at this address does not prove that generation works. With Java 21, explicitly
+run the opt-in test, which invokes the actual adapter with five fictional questions:
+
+```bash
+CASELINE_TEST_OLLAMA=true ./mvnw --batch-mode --no-transfer-progress -pl backend -Dtest=OllamaIntentLiveTest test
+```
+
+`CASELINE_TEST_OLLAMA_MODEL` can select another already-installed local model for that test. It always
+uses loopback, not a cloud API, and makes no database changes. Normal builds skip the live-model test.
+The fixture is a small workflow check, not a general model-quality or production-readiness benchmark.
+After it passes, enable `CASELINE_AI_LIVE=true`, rebuild the API, and ask the same questions in the
+console. `LIVE_AI` means real model inference, including Ollama; it does not enable telephone calls.
+
+Requests use Ollama's [schema-constrained chat API](https://docs.ollama.com/api/chat), temperature 0,
+2,048 context tokens, at most 160 generated tokens, and a 30-second timeout. Only one local inference
+request runs at a time. The model is kept loaded for ten minutes after a request; cold starts may be
+slower. Check latency on your actual hardware before a phone demo. Errors never trigger paid cloud
+fallback or silently return rehearsal answers. Only locally installed models are supported; disable
+cloud features in the daemon with `OLLAMA_NO_CLOUD=1` as described in the [Ollama FAQ](https://docs.ollama.com/faq).
+
+Allowed origins are exactly `http://127.0.0.1:11434`, `http://localhost:11434`,
+`http://host.docker.internal:11434` and `http://ollama:11434`. Do not expose port 11434 through a
+public tunnel or reverse proxy. Docker Desktop on the Mac reaches the native runtime through
+`host.docker.internal`. On a Linux server, provision a separate private `ollama` service on the same
+Docker network, with its own model volume and no published port, and select `http://ollama:11434`.
+That server service is not provisioned by the supplied Compose file; Mac setup is not a server deployment.
+
+There is no paid AI API token usage in this local path. Hardware/electricity, hosting and Twilio
+Voice/ConversationRelay costs remain separate. No model training is required.
+
+## Optional Cloud Providers
+
+OpenAI and Gemini remain supported if you later choose a paid/cloud model. Select an available,
+structured-output-capable model and provide its API key privately. OpenAI requests use strict JSON,
+`store=false`, a 600-token output limit and a 12-second timeout; `gpt-6-luna` also receives
+`reasoning.effort=none`. Other OpenAI model IDs keep their existing request parameters.
 
 OpenAI documents [Luna's structured output and reasoning support](https://developers.openai.com/api/docs/models/gpt-6-luna).
 Its [deprecation schedule](https://developers.openai.com/api/docs/deprecations) lists GPT-4.1 mini's
@@ -61,8 +101,8 @@ Confirm access using your own account and evaluate real requests before enabling
    voice-capable number. Review any trial restrictions and charges before provisioning anything.
 2. Complete [ConversationRelay onboarding](https://www.twilio.com/docs/voice/conversationrelay/onboarding).
    An active account and a voice number do not by themselves prove ConversationRelay access.
-3. Choose the AI provider and available text model. Create a dedicated project API key and set a usage
-   budget. Follow the [OpenAI quickstart](https://developers.openai.com/api/docs/quickstart) or
+3. Choose a locally installed Ollama model, or a cloud provider and available text model. For cloud
+   providers, create a dedicated project API key and set a usage budget. Follow the [OpenAI quickstart](https://developers.openai.com/api/docs/quickstart) or
    [Gemini API documentation](https://ai.google.dev/gemini-api/docs). OpenAI API usage is separate from
    a ChatGPT subscription; verify the API project's available credits and billing settings.
 4. Choose a hostname for your server and plan DNS, a valid TLS certificate and WebSocket forwarding.
@@ -92,15 +132,15 @@ with `--check-providers`, **all** deployment and provider-format checks must pas
 java -jar backend/target/caseline-api.jar --preflight --check-providers
 ```
 
-Only after all local checks pass, this sends at most three HTTPS GET requests:
+Only after all local checks pass, this sends at most three GET requests:
 
 | Check | Endpoint and validation |
 | --- | --- |
 | `twilio_account_access` | Twilio Accounts API: account SID matches and status is active. |
 | `twilio_voice_number` | Twilio IncomingPhoneNumbers API: the configured number belongs to the account and supports voice. |
-| `ai_model_access` | OpenAI or Gemini model metadata API: configured model matches; Gemini also advertises `generateContent`. |
+| `ai_model_access` | OpenAI/Gemini model metadata, or local Ollama `/api/tags`: configured model matches; Ollama must report an installed, non-cloud model with positive size. |
 
-Requests use fixed official provider origins, a five-second connection timeout and a ten-second
+Requests use fixed official HTTPS provider origins or the allowlisted local Ollama origin, a five-second connection timeout and a ten-second
 request timeout. Redirects are not followed. Gemini credentials are sent in a header, not in the URL.
 Provider responses, secrets, phone numbers and exception messages are not included in the report.
 The report deliberately leaves `liveVoiceAvailable` false.
@@ -120,11 +160,11 @@ Step 2 is not complete until the operator has confirmed:
 
 - [ ] The owning Twilio account and voice number pass the remote checks.
 - [ ] ConversationRelay onboarding/access is confirmed in the Console.
-- [ ] An AI provider, model, API credentials and usage budget are selected.
-- [ ] The model metadata check passes with that account.
+- [ ] An AI provider and model are selected; credentials and budget are needed for cloud providers only.
+- [ ] The model metadata check and actual inference pass on the deployment host.
 - [ ] Server hostname, DNS/TLS/WSS deployment approach and access are agreed.
 
-Real two-way calls and AI generation still need provider-backed verification. Signature-validated
+Real two-way calls and deployment-host AI generation need provider-backed verification. Signature-validated
 endpoints and interruption handling have fixture tests, which are not proof of a real call. The voice
 access gate binds a short-lived console code to a role; caller ID is not authentication.
 

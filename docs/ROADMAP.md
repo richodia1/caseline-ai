@@ -11,7 +11,7 @@ production-readiness scores. A pending credential or real-call check must not be
 | Step | Milestone | Target | Status |
 | --- | --- | --- | --- |
 | 1 | Java API foundation and repeatable tests | 10% | Implemented; foundation PR merged. |
-| 2 | Provider setup, secrets and connection checks | 20% | Preflight implemented; OpenAI / GPT-6 Luna selected locally with live AI disabled. Real provider access, credentials, ConversationRelay access and public hostname remain unverified. |
+| 2 | Provider setup, secrets and connection checks | 20% | Preflight and local Ollama adapter implemented; existing Qwen 4B instruction model passed five real intent checks on the Mac. Twilio credentials, ConversationRelay access and public hostname remain unverified. |
 | 3 | First real two-way telephone conversation | 35% | HTTP/WSS routes, access codes and AI adapters implemented; fixture-backed protocol tests pass. Actual provider call remains unverified. |
 | 4 | Case database, authentication and role-protected access | 45% | PostgreSQL migration and six fictional cases; session/CSRF and operator/viewer checks tested. Single workspace only. |
 | 5 | Evidence-grounded case lookup and explanation tools | 55% | Recorded evidence and source IDs implemented; no model-generated evidence or fraud verdicts. |
@@ -40,7 +40,7 @@ This milestone alone is not an eligible working voice-agent submission.
 ## Accounts and First Call
 
 - Confirm a Twilio account, voice-capable number and ConversationRelay access.
-- Select an LLM provider and budget; keep credentials in local/server secret storage only.
+- Select an installed local LLM or a cloud provider and budget; keep credentials in local/server secret storage only.
 - Implement signature-validated Twilio webhooks and the secure WebSocket conversation endpoint.
 - Return bounded spoken responses, handle interruptions and fail clearly on timeouts.
   Provider-token streaming is deferred; this MVP sends a complete database-backed response per turn.
